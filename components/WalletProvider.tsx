@@ -17,7 +17,7 @@ type WalletState = {
   error: string | null;
   createWallet: (appName: string, userName: string) => Promise<void>;
   connectWallet: () => Promise<void>;
-  disconnectWallet: () => void;
+  disconnectWallet: () => Promise<void>;
 };
 
 const WalletContext = createContext<WalletState | null>(null);
@@ -81,7 +81,19 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const disconnectWallet = useCallback(() => {
+  const disconnectWallet = useCallback(async () => {
+    // A previous version only cleared React state, leaving the SDK's
+    // stored credential intact — the next page load's silent-restore
+    // effect would then race with a fresh "create wallet" click
+    // (both triggering WebAuthn ceremonies at once), surfacing a
+    // confusing NotAllowedError. kit.disconnect() actually forgets
+    // the stored credential, so "disconnect" means what it says.
+    try {
+      const kit = getSmartAccountKit();
+      await kit.disconnect();
+    } catch (err) {
+      console.warn("kit.disconnect() failed:", err);
+    }
     setContractId(null);
   }, []);
 

@@ -1,42 +1,115 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+  Design tokens, ported (not referenced) from ~/Desktop/bouncer's
+  docs/DESIGN_SYSTEM.md — see docs/ARCHITECTURE.md for why that
+  system was evaluated for reuse. The underlying concept (a pass/fail
+  verdict with a transparent manifest of what was checked before it)
+  maps directly onto Beacon's actual mechanic: the price guard IS a
+  checkpoint before a risky action, same shape as Bouncer's token
+  check. Adapted, not copied as-is:
+  - Same neutral palette and "checkpoint blue" accent (the checkpoint
+    metaphor is literally Beacon's own premise too, not just reused
+    for convenience).
+  - Risk colors renamed/reduced to Beacon's actual two states
+    (guard pass / guard fail) — Bouncer's third "caution" tier isn't
+    needed here, the contract returns a boolean `passed`, not a
+    three-way verdict.
+  - Sharp, barely-there corners and the inspection-report framing
+    (stamp + manifest, not stat cards) carry over directly — a price
+    guard is exactly the kind of official/verifiable thing that
+    framing was built for.
+*/
+
+:root {
+  --color-bg: #e9ebee;
+  --color-surface: #f6f7f9;
+  --color-ink: #15171c;
+  --color-muted: #5b6270;
+  --color-line: #cbd0d6;
+
+  --color-accent: #3454d1;
+  --color-accent-ink: #f5f6fa;
+
+  --color-guard-pass: #2e7d4f;
+  --color-guard-fail: #b23a2e;
+
+  color-scheme: light;
+}
+
+.dark {
+  --color-bg: #15171c;
+  --color-surface: #1c1f26;
+  --color-ink: #eceef1;
+  --color-muted: #9aa1ae;
+  --color-line: #2b2f38;
+
+  --color-accent: #5c76e8;
+  --color-accent-ink: #0e1016;
+
+  --color-guard-pass: #4caf78;
+  --color-guard-fail: #e0665a;
+
+  color-scheme: dark;
+}
+
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-ink: var(--color-ink);
+  --color-muted: var(--color-muted);
+  --color-line: var(--color-line);
+  --color-accent: var(--color-accent);
+  --color-accent-ink: var(--color-accent-ink);
+  --color-guard-pass: var(--color-guard-pass);
+  --color-guard-fail: var(--color-guard-fail);
+
+  --font-display: var(--font-big-shoulders), "Arial Narrow", sans-serif;
+  --font-body: var(--font-public-sans), system-ui, sans-serif;
+  --font-data: var(--font-plex-mono), "SF Mono", monospace;
+
+  /* shadcn's own tokens, mapped onto the palette above so every
+     installed component (Button, Dialog, Select, Table, …) picks up
+     Beacon's theme instead of generic shadcn defaults. */
+  --color-background: var(--color-bg);
+  --color-foreground: var(--color-ink);
+  --color-card: var(--color-surface);
+  --color-card-foreground: var(--color-ink);
+  --color-popover: var(--color-surface);
+  --color-popover-foreground: var(--color-ink);
+  --color-primary: var(--color-accent);
+  --color-primary-foreground: var(--color-accent-ink);
+  --color-secondary: var(--color-surface);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted-foreground: var(--color-muted);
+  --color-accent-foreground: var(--color-accent-ink);
+  --color-destructive: var(--color-guard-fail);
+  --color-border: var(--color-line);
+  --color-input: var(--color-line);
+  --color-ring: var(--color-accent);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-data);
+  --font-heading: var(--font-display);
+  --color-sidebar-ring: var(--color-accent);
+  --color-sidebar-border: var(--color-line);
+  --color-sidebar-accent-foreground: var(--color-ink);
+  --color-sidebar-accent: var(--color-surface);
+  --color-sidebar-primary-foreground: var(--color-accent-ink);
+  --color-sidebar-primary: var(--color-accent);
+  --color-sidebar-foreground: var(--color-ink);
+  --color-sidebar: var(--color-surface);
+  --color-chart-1: var(--color-accent);
+  --color-chart-2: var(--color-guard-pass);
+  --color-chart-3: var(--color-guard-fail);
+  --color-chart-4: var(--color-muted);
+  --color-chart-5: var(--color-line);
+
+  /* Sharp, barely-there corners — a document/manifest, not an app
+     card. Deliberately far from shadcn's rounded-xl default. */
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -47,72 +120,7 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --radius: 0.1875rem;
 }
 
 @layer base {

@@ -120,6 +120,7 @@ pub enum DataKey {
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 pub enum GuardError {
     AlreadyInitialized = 1,
+    NotInitialized = 2,
 }
 
 #[contract]
@@ -146,6 +147,28 @@ impl PriceGuard {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Reflector, &reflector);
         env.storage().instance().set(&DataKey::Redstone, &redstone);
+        env.storage()
+            .instance()
+            .set(&DataKey::MaxSpreadBps, &max_spread_bps);
+        env.storage()
+            .instance()
+            .set(&DataKey::MaxStalenessSecs, &max_staleness_secs);
+    }
+
+    /// Admin-only: retune the thresholds without redeploying. Needed
+    /// in practice — RedStone's testnet feed update cadence turned out
+    /// to be far slower and less reliable than its mainnet one (see
+    /// docs/RESEARCH.md), so a threshold picked before live-testing
+    /// against it needed revising after the fact. Production/mainnet
+    /// use against a genuinely liquid asset should use much tighter
+    /// numbers than testnet's infra reliability forces here.
+    pub fn update_thresholds(env: Env, max_spread_bps: u32, max_staleness_secs: u64) {
+        let admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .unwrap_or_else(|| panic_with_error!(&env, GuardError::NotInitialized));
+        admin.require_auth();
         env.storage()
             .instance()
             .set(&DataKey::MaxSpreadBps, &max_spread_bps);

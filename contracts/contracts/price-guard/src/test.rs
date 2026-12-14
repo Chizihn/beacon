@@ -146,3 +146,23 @@ fn cannot_initialize_twice() {
     let result = client.try_initialize(&admin, &reflector_id, &redstone_id, &100u32, &1800u64);
     assert!(result.is_err());
 }
+
+#[test]
+fn admin_can_update_thresholds() {
+    let env = Env::default();
+    env.ledger().set_timestamp(1_000_000);
+    // Stale under the original 1800s threshold used in `setup`.
+    let (guard_id, _, _) = setup(
+        &env,
+        150_000_000_00,
+        1_000_000 - 3600,
+        150_000_000_00,
+        1_000_000_000,
+    );
+
+    let client = PriceGuardClient::new(&env, &guard_id);
+    assert!(!client.check(&SupportedAsset::Eth).passed);
+
+    client.update_thresholds(&100u32, &7200u64);
+    assert!(client.check(&SupportedAsset::Eth).passed);
+}
