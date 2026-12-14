@@ -25,6 +25,12 @@ export const TESTNET = {
       "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
     ed25519VerifierAddress:
       "CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4",
+    // OpenZeppelin's real, audited spending-limit policy (v0.8.0
+    // testnet deployment) — reused as-is for Phase 5's agent
+    // delegation, rather than writing a new untested policy contract.
+    // Confirmed via its real on-chain interface (`install`, `enforce`,
+    // `get_spending_limit_data`) — see docs/RESEARCH.md.
+    spendingLimitPolicy: "CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5",
   },
 
   // Oracle testnet contracts the price-guard contract reads directly.

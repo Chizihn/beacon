@@ -3,6 +3,7 @@
 import { useWallet } from "@/components/WalletProvider";
 import { WalletConnectCard } from "@/components/WalletConnectCard";
 import { BorrowPanel } from "@/components/BorrowPanel";
+import { AgentDelegationPanel } from "@/components/AgentDelegationPanel";
 
 export default function Home() {
   const { contractId } = useWallet();
@@ -21,7 +22,12 @@ export default function Home() {
 
         <WalletConnectCard />
 
-        {contractId && <BorrowPanel />}
+        {contractId && (
+          <>
+            <BorrowPanel />
+            <AgentDelegationPanel />
+          </>
+        )}
       </main>
     </div>
   );
