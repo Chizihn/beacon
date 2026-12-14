@@ -1,7 +1,7 @@
 #![no_std]
 use soroban_sdk::{
     contract, contractclient, contracterror, contractimpl, contracttype, panic_with_error,
-    symbol_short, Address, Env, String, Symbol, Vec,
+    symbol_short, Address, Env, String, Symbol, Vec, U256,
 };
 
 // --- Reflector's real interface, confirmed 2026-12-14 via direct
@@ -36,11 +36,16 @@ pub trait ReflectorInterface {
 // 8 decimals — there's no on-chain way to confirm that for this
 // specific contract, so it's an assumption, stated plainly here). ---
 
+// `price` is a u256 on this contract (confirmed via diagnostic events
+// from a real failing call — it is NOT i128, unlike the per-feed
+// contracts RedStone deploys on mainnet for deJAAA/deJTRSY). Get this
+// wrong and the cross-contract call traps the VM; see
+// `redstone_price_to_i128` below for the conversion.
 #[contracttype]
 #[derive(Clone, Debug)]
 pub struct RedstonePriceData {
     pub package_timestamp: u64,
-    pub price: i128,
+    pub price: U256,
     pub write_timestamp: u64,
 }
 
@@ -50,6 +55,26 @@ pub trait RedstoneInterface {
 }
 
 const REDSTONE_ASSUMED_DECIMALS: u32 = 8;
+
+/// RedStone's price is a u256; real price magnitudes fit comfortably in
+/// i128, so this takes the low 16 bytes of the big-endian encoding and
+/// saturates to i128::MAX if the high bytes are ever non-zero (would
+/// mean a price larger than ~1.7e38 units — not a real scenario, but
+/// handled rather than silently truncated).
+fn redstone_price_to_i128(v: &U256) -> i128 {
+    let bytes = v.to_be_bytes();
+    let len = bytes.len();
+    for i in 0..(len - 16) {
+        if bytes.get(i).unwrap_or(0) != 0 {
+            return i128::MAX;
+        }
+    }
+    let mut result: u128 = 0;
+    for i in (len - 16)..len {
+        result = (result << 8) | (bytes.get(i).unwrap_or(0) as u128);
+    }
+    result.try_into().unwrap_or(i128::MAX)
+}
 
 /// Kept deliberately to the two assets this demo actually uses as
 /// stand-in collateral (see docs/SCOPE.md item 2) — wETH and wBTC,
@@ -174,7 +199,7 @@ impl PriceGuard {
         let rd = redstone_client.read_price_data_for_feed(&redstone_feed_id);
         readings.push_back(OracleReading {
             source: symbol_short!("redstone"),
-            price: rd.price,
+            price: redstone_price_to_i128(&rd.price),
             decimals: REDSTONE_ASSUMED_DECIMALS,
             // RedStone's timestamps are milliseconds; the ledger's is seconds.
             timestamp: rd.write_timestamp / 1000,

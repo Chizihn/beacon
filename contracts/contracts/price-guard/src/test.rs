@@ -2,7 +2,7 @@
 
 use super::*;
 use soroban_sdk::testutils::{Address as _, Ledger};
-use soroban_sdk::Env;
+use soroban_sdk::{Env, U256};
 
 // Minimal mock oracles matching the real Reflector/RedStone interfaces
 // confirmed on testnet (see lib.rs's comments and docs/RESEARCH.md) — a
@@ -36,7 +36,7 @@ impl RedstoneInterface for MockRedstone {
         let ts_ms: u64 = env.storage().instance().get(&symbol_short!("ts")).unwrap();
         RedstonePriceData {
             package_timestamp: ts_ms,
-            price,
+            price: U256::from_u128(&env, price as u128),
             write_timestamp: ts_ms,
         }
     }
