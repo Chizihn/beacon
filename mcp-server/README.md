@@ -1,0 +1,46 @@
+# Beacon MCP server
+
+Exposes Beacon's guard and agent-delegation mechanism as MCP tools, so
+any MCP-compatible AI agent — not just a script a developer runs by
+hand — can check the price guard, read a position, or borrow as a
+delegated agent, all for real, on Stellar testnet.
+
+## Run it
+
+Requires `pnpm dev` already running in the repo root — the read tools
+and `agent_borrow`'s submission both go through this app's own local
+API (`http://localhost:3000` by default; override with
+`BEACON_APP_URL`), the same way `scripts/agent-borrow.mjs` already
+does.
+
+```bash
+node mcp-server/index.mjs
+```
+
+## Add it to Claude Code
+
+```bash
+claude mcp add beacon -- node /absolute/path/to/beacon/mcp-server/index.mjs
+```
+
+## Tools
+
+- **`check_price_guard`** — `{ asset: "eth" | "btc" }`. Read-only, no
+  secrets. The same spread/staleness check `guarded_borrow` enforces
+  on-chain before any borrow.
+- **`get_position`** — `{ smartAccountAddress }`. Read-only, no
+  secrets. Wallet balances and the open Blend position.
+- **`agent_borrow`** — `{ smartAccountAddress, agentSecret,
+  borrowRuleId, poolRuleId, tokenRuleId, collateralAmountEth,
+  borrowAmountUsdc }`. Signs and submits a real transaction headlessly
+  with the agent's own Ed25519 key. Grants no authority of its own —
+  the holder must have already delegated a context rule to this exact
+  agent key via `AgentDelegationPanel`, and an on-chain
+  `SpendingLimitPolicy` is what enforces the cap, not this tool. A
+  request over the cap (or one the guard itself refuses) is rejected
+  on-chain before anything is broadcast — there is no tx hash for a
+  refusal, by design, same as everywhere else in this project.
+
+See `README.md`'s "An AI agent can use this directly" section and
+`docs/ROADMAP.md` Phase 5 for the full reasoning and live verification
+evidence.

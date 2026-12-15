@@ -6,6 +6,7 @@ import { useWallet } from "@/components/WalletProvider";
 import { useConnectDialog } from "@/components/ConnectWalletDialog";
 import { MarketCaseFile } from "@/components/MarketCaseFile";
 import { HowItWorks } from "@/components/HowItWorks";
+import { OracleAttackDemo } from "@/components/OracleAttackDemo";
 import { Button } from "@/components/ui/button";
 
 export default function Home() {
@@ -23,6 +24,12 @@ export default function Home() {
     <div className="flex flex-1 flex-col bg-background">
       <MarketCaseFile />
       <HowItWorks />
+
+      <section className="border-b border-border">
+        <div className="mx-auto max-w-4xl px-6 py-14">
+          <OracleAttackDemo />
+        </div>
+      </section>
 
       <section className="border-b border-border">
         <div className="mx-auto grid max-w-5xl gap-0 sm:grid-cols-2">

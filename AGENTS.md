@@ -74,3 +74,11 @@ Scripts:
   distinguishing that from a real error. Open `/app` in a browser on
   the same wallet while this runs — `PositionPanel` polls every 5s and
   the numbers move on their own, with no manual refresh.
+
+MCP server (`mcp-server/`): exposes `check_price_guard`,
+`get_position`, and `agent_borrow` as real MCP tools, so an AI agent
+can call them directly instead of a developer running a script by
+hand. `node mcp-server/index.mjs` (needs `pnpm dev` already running),
+or `claude mcp add beacon -- node /absolute/path/to/mcp-server/index.mjs`
+to wire it into Claude Code. See `mcp-server/README.md` and
+`README.md`'s "An AI agent can use this directly" section.

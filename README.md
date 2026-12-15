@@ -179,6 +179,22 @@ this build, not just these, is in
   each `ScVal` explicitly in `BorrowPanel.tsx` instead of relying on
   that generic conversion.
 
+**Simulate an oracle attack, live, on the landing page, no wallet
+needed**: the homepage has a one-click "Simulate an oracle attack"
+button (`components/OracleAttackDemo.tsx` →
+`/api/demo/oracle-attack`). It doesn't fabricate a bad price — that
+would make the demo itself the thing you'd have to trust. It
+tightens the guard's real admin-only threshold low enough that
+today's genuine Reflector/RedStone spread trips it, using the exact
+same live on-chain readings the whole app always reads, then restores
+the real threshold immediately after (server-side, in a `finally`, so
+an error mid-sequence can't leave the shared contract stuck tightened
+for anyone else). Confirmed live: before — passed, 8 bps; tightened —
+refused, `reason: "stale"`; restored — passed again, 8 bps, verified
+independently afterward by calling `check(Eth)` directly. This is the
+guard's entire reason to exist, provable in one click instead of read
+about in a paragraph.
+
 **Watch the agent act on its own**: `scripts/agent-autopilot.mjs`
 loops the same borrow on its own schedule — nobody runs anything per
 attempt — and stops gracefully once the on-chain cap refuses it,
@@ -246,6 +262,37 @@ A production deployment against a genuinely liquid asset should use
 something far tighter than 6 hours. Said here, in `lib/config.ts`,
 and in `docs/RESEARCH.md` so this doesn't get mistaken for the real
 number later.
+
+## An AI agent can use this directly
+
+Beacon's agent-delegation mechanism isn't a demo script you run by
+hand — it's exposed as a real MCP server (`mcp-server/`), so any
+MCP-compatible AI agent can call it directly:
+
+```bash
+node mcp-server/index.mjs                       # requires `pnpm dev` running
+claude mcp add beacon -- node $(pwd)/mcp-server/index.mjs   # or wire it into Claude Code
+```
+
+Three tools: `check_price_guard` and `get_position` are plain reads
+(no secrets). `agent_borrow` signs and submits a real transaction
+headlessly with the agent's own Ed25519 key — but grants the calling
+agent no authority of its own. The holder must have already delegated
+a context rule to that exact agent key, and an on-chain
+`SpendingLimitPolicy` — not the tool, not the agent's own behavior —
+is what enforces the cap. Verified live over the real MCP protocol (a
+hand-rolled JSON-RPC stdio test, not just a successful boot): a
+within-cap call succeeded for real
+(tx `bd3b313984c6d7b1da1e5c98f1f0cf6e0df7b6849f414bf58303c00696dc3c35`),
+and an over-cap call was correctly refused with the same
+`Error(Auth, InvalidAction)` every other over-cap attempt in this
+project has hit. See `mcp-server/README.md` for the full tool list.
+
+This is the actual point of agent delegation, not a convenience for a
+human who could just click Borrow: letting something *other than* a
+human — any AI agent, not a custom script this project wrote — act,
+under a ceiling the contract enforces rather than one it merely
+displays.
 
 ## Known limitations
 
