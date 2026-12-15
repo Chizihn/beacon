@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { Address, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { useWallet } from "@/components/WalletProvider";
 import { GuardPanel, type GuardResponse } from "@/components/GuardPanel";
 import { getSmartAccountKit } from "@/lib/smartAccountKit";
 import { TESTNET } from "@/lib/config";
+import { recordActivity } from "@/lib/activityLog";
+import { useTransactionResult } from "@/components/TransactionResultDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,6 +28,7 @@ function toRawAmount(decimalAmount: string): bigint {
  */
 export function BorrowPanel() {
   const { contractId } = useWallet();
+  const { showResult } = useTransactionResult();
   const [asset, setAsset] = useState<SupportedAsset>("eth");
   const [guardPassed, setGuardPassed] = useState(false);
   const [collateralAmount, setCollateralAmount] = useState("1");
@@ -41,26 +44,58 @@ export function BorrowPanel() {
     setIsSubmitting(true);
     try {
       const kit = getSmartAccountKit();
+      // `kit.execute()` forwards these as opaque `Val`s (the smart
+      // account's own `execute` has no per-argument type spec for its
+      // target's function) — the generic, spec-less `nativeToScVal`
+      // has no concept of our `{tag, values}` union convention or of
+      // a bare string meaning `Address`, so a plain string/object here
+      // silently gets the wrong ScVal shape (a Map instead of the
+      // contract's real enum Vec-of-Symbol encoding, a String instead
+      // of an Address) and the contract traps on decode with
+      // `Error(WasmVm, InvalidAction)`. Confirmed from the SDK's own
+      // `nativeToScVal` source, not assumed — pre-building each ScVal
+      // explicitly (matching `guarded_borrow`'s real signature, same
+      // as `scripts/agent-borrow.mjs`'s already-proven call) sidesteps
+      // the generic conversion entirely, since an already-built
+      // `xdr.ScVal` is passed through unchanged.
       const txResult = await kit.executeAndSubmit(
         TESTNET.contracts.guardedBorrow,
         "guarded_borrow",
         [
-          contractId,
-          { tag: asset === "eth" ? "Eth" : "Btc", values: undefined },
-          toRawAmount(collateralAmount),
-          toRawAmount(borrowAmount),
+          new Address(contractId).toScVal(),
+          xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(asset === "eth" ? "Eth" : "Btc")]),
+          nativeToScVal(toRawAmount(collateralAmount), { type: "i128" }),
+          nativeToScVal(toRawAmount(borrowAmount), { type: "i128" }),
         ]
       );
       if (txResult.success) {
-        toast.success("Borrow confirmed on-chain", { description: txResult.hash });
+        showResult({
+          success: true,
+          title: "Borrow confirmed on-chain",
+          description: `Borrowed ${borrowAmount} USDC against ${collateralAmount} ${asset.toUpperCase()}.`,
+          hash: txResult.hash,
+        });
+        recordActivity(contractId, {
+          label: `Borrowed ${borrowAmount} USDC against ${collateralAmount} ${asset.toUpperCase()}`,
+          hash: txResult.hash,
+          success: true,
+        });
       } else {
-        toast.error("Borrow failed", {
-          description: txResult.error?.message ?? "Transaction failed",
+        const message = txResult.error?.message ?? "Transaction failed";
+        showResult({ success: false, title: "Borrow failed", description: message });
+        recordActivity(contractId, {
+          label: `Borrow attempt (${asset.toUpperCase()})`,
+          success: false,
+          detail: message,
         });
       }
     } catch (err) {
-      toast.error("Borrow failed", {
-        description: err instanceof Error ? err.message : "Borrow failed unexpectedly",
+      const message = err instanceof Error ? err.message : "Borrow failed unexpectedly";
+      showResult({ success: false, title: "Borrow failed", description: message });
+      recordActivity(contractId, {
+        label: `Borrow attempt (${asset.toUpperCase()})`,
+        success: false,
+        detail: message,
       });
     } finally {
       setIsSubmitting(false);

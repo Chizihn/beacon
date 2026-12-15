@@ -5,24 +5,26 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  Design tokens, ported (not referenced) from ~/Desktop/bouncer's
-  docs/DESIGN_SYSTEM.md — see docs/ARCHITECTURE.md for why that
-  system was evaluated for reuse. The underlying concept (a pass/fail
-  verdict with a transparent manifest of what was checked before it)
-  maps directly onto Beacon's actual mechanic: the price guard IS a
-  checkpoint before a risky action, same shape as Bouncer's token
-  check. Adapted, not copied as-is:
-  - Same neutral palette and "checkpoint blue" accent (the checkpoint
-    metaphor is literally Beacon's own premise too, not just reused
-    for convenience).
+  Design tokens. The neutral palette, sharp corners, and the
+  inspection-report framing (stamp + manifest, not stat cards) were
+  ported from ~/Desktop/bouncer's docs/DESIGN_SYSTEM.md — see
+  docs/ARCHITECTURE.md for why. The accent, though, is Beacon's own:
+  amber, matching public/beacon-icon.png's actual color (#f7a422)
+  rather than Bouncer's unrelated "checkpoint blue" — a beacon is a
+  warning/signal light, so amber is the more literal color for a
+  product whose entire job is "here is a signal you can trust."
+  - One accent value, unchanged between modes — the icon doesn't
+    change color when the theme does, so neither should the accent
+    that's meant to match it. #f7a422 is bright enough that it needs
+    dark foreground text in BOTH modes (contrast-checked: ~2:1 with
+    white text, ~10:1 with dark text), so `--color-accent-ink` is
+    dark/near-black in both `:root` and `.dark`, rather than the
+    usual light-mode/dark-mode inverse pairing.
   - Risk colors renamed/reduced to Beacon's actual two states
     (guard pass / guard fail) — Bouncer's third "caution" tier isn't
     needed here, the contract returns a boolean `passed`, not a
-    three-way verdict.
-  - Sharp, barely-there corners and the inspection-report framing
-    (stamp + manifest, not stat cards) carry over directly — a price
-    guard is exactly the kind of official/verifiable thing that
-    framing was built for.
+    three-way verdict. Kept clearly distinct in hue from the amber
+    accent (green/red vs. amber/orange).
 */
 
 :root {
@@ -32,8 +34,8 @@
   --color-muted: #5b6270;
   --color-line: #cbd0d6;
 
-  --color-accent: #3454d1;
-  --color-accent-ink: #f5f6fa;
+  --color-accent: #f7a422;
+  --color-accent-ink: #15171c;
 
   --color-guard-pass: #2e7d4f;
   --color-guard-fail: #b23a2e;
@@ -48,8 +50,8 @@
   --color-muted: #9aa1ae;
   --color-line: #2b2f38;
 
-  --color-accent: #5c76e8;
-  --color-accent-ink: #0e1016;
+  --color-accent: #f7a422;
+  --color-accent-ink: #15171c;
 
   --color-guard-pass: #4caf78;
   --color-guard-fail: #e0665a;

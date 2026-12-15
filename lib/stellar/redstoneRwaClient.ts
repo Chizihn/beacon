@@ -1,6 +1,6 @@
-import { Client, type AssembledTransaction, type Result } from "@stellar/stellar-sdk/contract";
+import { type AssembledTransaction, type Result } from "@stellar/stellar-sdk/contract";
 import { MAINNET } from "@/lib/config";
-import { getNetworkConfig } from "@/lib/stellar/rpc";
+import { getContractClient } from "@/lib/stellar/rpc";
 
 /**
  * Typed clients for RedStone's real, live, per-feed mainnet contracts
@@ -27,12 +27,7 @@ interface RedstoneFeedMethods {
 }
 
 async function getFeedClient(contractId: string) {
-  const cfg = getNetworkConfig("mainnet");
-  return Client.from<RedstoneFeedMethods>({
-    contractId,
-    networkPassphrase: cfg.networkPassphrase,
-    rpcUrl: cfg.rpcUrl,
-  });
+  return getContractClient<RedstoneFeedMethods>(contractId, "mainnet");
 }
 
 export interface RwaReading {

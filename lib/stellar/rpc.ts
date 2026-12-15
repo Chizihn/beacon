@@ -1,4 +1,5 @@
 import { rpc } from "@stellar/stellar-sdk";
+import { Client } from "@stellar/stellar-sdk/contract";
 import { MAINNET, TESTNET } from "@/lib/config";
 
 /**
@@ -21,4 +22,32 @@ export function getRpcServer(network: NetworkName): rpc.Server {
   const server = new rpc.Server(getNetworkConfig(network).rpcUrl);
   servers.set(network, server);
   return server;
+}
+
+/**
+ * `Client.from` fetches a contract's spec from chain on every call —
+ * a real, measured cost (the positions endpoint's reads were taking
+ * ~5s), and wasted, since a deployed contract's spec never changes.
+ * Cached per contract address, process-lifetime, same pattern as
+ * `getRpcServer` above. No file should call `Client.from` directly;
+ * import this instead.
+ */
+const contractClients = new Map<string, Promise<unknown>>();
+
+export function getContractClient<T>(
+  contractId: string,
+  network: NetworkName
+): Promise<Client & T> {
+  const key = `${network}:${contractId}`;
+  const existing = contractClients.get(key);
+  if (existing) return existing as Promise<Client & T>;
+
+  const cfg = getNetworkConfig(network);
+  const promise = Client.from<T>({
+    contractId,
+    networkPassphrase: cfg.networkPassphrase,
+    rpcUrl: cfg.rpcUrl,
+  });
+  contractClients.set(key, promise);
+  return promise;
 }

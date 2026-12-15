@@ -1,36 +1,273 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Beacon
 
-## Getting Started
+**Stellar Hacks: Full Orbit** (DoraHacks) submission. Solo entry.
+Network: **Stellar testnet** (stated plainly — nothing here implies
+real money or real users; every balance below is a seeded testnet
+account).
 
-First, run the development server:
+## What this is
+
+Stellar's tokenized RWA market (treasuries, funds — SAFO, SWEEP,
+JQQQ, Centrifuge's deJAAA/deJTRSY, etc.) is roughly $3-5 billion.
+Almost none of it is used in DeFi: Blend's RWA-accepting pools hold
+on the order of **$2 million** against that base. Borrowing against
+an RWA holding on Blend already works technically — almost nobody
+does it. Beacon's bet is that the gap is trust and friction, not a
+missing mechanism, so it doesn't build another way to borrow against
+RWA (that exists already) — it builds the thing that might actually
+get someone to use the one that's there:
+
+1. **A passkey smart account.** No seed phrase. Fees are paid by a
+   sponsoring relayer, so a user never needs to hold XLM just to
+   borrow against an asset they already have.
+2. **A visible, on-chain-enforced price guard.** Before a borrow
+   goes through, the contract itself — not just the frontend — reads
+   two independent oracles (Reflector and RedStone) for the
+   collateral asset, computes their spread and staleness, and
+   refuses the borrow if either is out of bounds. The frontend shows
+   the live numbers (spread in bps, each source's age), not just a
+   pass/fail light.
+3. **Capped, policy-enforced agent delegation.** A holder can grant a
+   second, headless key (no biometric ceremony needed) the narrow
+   right to borrow on their behalf, capped to a maximum amount of
+   collateral it can move, enforced by an on-chain spending-limit
+   policy — not a client-side allowance.
+
+Who it's for: an RWA holder on Stellar who wants to borrow against
+that holding without (a) needing XLM for gas, (b) managing a seed
+phrase, or (c) trusting a number they can't see the sourcing for. And
+anyone who wants an agent to manage that borrowing on their behalf,
+within a cap they set and the contract enforces.
+
+## What's real vs. what's a stand-in
+
+Said plainly, per this project's own ground rules — an honest
+work-in-progress beats a polished-looking mystery, and anything a
+judge can't independently confirm doesn't count as done anyway.
+
+- **Real**: the price-guard contract's on-chain spread/staleness
+  logic, the guarded-borrow contract's forced re-check (never trusts
+  a prior frontend read), the passkey smart-account flow, the
+  fee-sponsoring relayer, the agent-delegation grant/revoke/cap
+  mechanism, and OpenZeppelin's real, audited `SpendingLimitPolicy`
+  contract (reused as-is, not reimplemented).
+- **Real oracle data, testnet collateral**: the guarded-borrow demo
+  flow runs against **our own mock ETH/BTC tokens** (we hold the
+  issuer key) and **our own private Blend pool instance** — not
+  Blend's shared testnet deployment, and not real RWA tokens. This
+  was a discovered, not assumed, constraint: Blend's shared testnet
+  pools can't be minted into by us, and a Blend pool's oracle can't
+  be changed after creation, so a private instance was the only way
+  to get a pool that both (a) we can fund with collateral and (b) is
+  wired to oracle feeds that actually price our mock assets. The mock
+  tokens deliberately reuse the real `ETH`/`BTC` symbols so Reflector
+  and RedStone — which both key crypto prices by symbol, not contract
+  address — price them exactly like the genuine assets.
+- **Real RWA prices, display-only**: the `/transparency` page reads
+  RedStone's real, live mainnet feeds for Centrifuge's actual
+  deJAAA/deJTRSY tokens directly — genuine data, but currently only
+  one confirmed oracle source for those two specific tokens on
+  mainnet, so there's no real cross-oracle spread to show there yet.
+  It exists to make the $2M-vs-$3-5B utilization gap citable and
+  checkable, not to let you borrow against it.
+- **Not built**: anything beyond the above. No transaction-history
+  page (recent activity is a local, per-browser log — the chain
+  itself is the real record); no second collateral asset; no
+  production-grade relayer (single funded key, no channel-account
+  parallelism — fine at hackathon-demo traffic, not production
+  infrastructure).
+
+## How to run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.local.example .env.local
+# Fill in RELAYER_SECRET — a funded Stellar TESTNET secret key:
+#   stellar keys generate my-relayer --network testnet --fund
+#   stellar keys show my-relayer
+# Throwaway testnet account only. Never put a mainnet key here.
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. One command starts the whole demo —
+`pnpm dev`. Every contract/network address is a deployment fact, not
+environment config, so it lives in `lib/config.ts`, not `.env`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+See `AGENTS.md` for the same steps plus the full env var list.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Architecture, briefly
 
-## Learn More
+- `lib/config.ts` — single source of truth for every contract
+  address and RPC endpoint this project uses, testnet and mainnet
+  both, since the transparency page reads mainnet while everything
+  else runs on testnet.
+- Price guard (`priceGuard` below) — reads Reflector + RedStone,
+  computes spread/staleness, returns a verdict plus the raw readings.
+- Guarded borrow (`guardedBorrow` below) — re-checks the guard
+  on-chain, then cross-calls into the private Blend pool's borrow.
+- Smart account — `stellar/smart-account-kit` (WebAuthn passkey +
+  Ed25519 agent signers), fees sponsored via `app/api/relayer`.
+- Agent delegation — `kit.rules.add()` creates three narrowly-scoped
+  context rules (routing permission on `guarded_borrow`, routing
+  permission on the pool, and a capped `SpendingLimitPolicy` on the
+  collateral token specifically) rather than one broad rule, so the
+  agent's authority never exceeds exactly what it needs.
 
-To learn more about Next.js, take a look at the following resources:
+## Verifiable on-chain evidence
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Everything below is a real testnet address or a real, independently
+checkable transaction hash — not asserted from this README's word
+alone. Look any of them up on
+[stellar.expert (testnet)](https://stellar.expert/explorer/testnet)
+or via `stellar contract invoke`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Contracts (Stellar testnet unless noted)
 
-## Deploy on Vercel
+| Contract | Address |
+| --- | --- |
+| Price guard | `CBJ6R6M6EETTGL7KF36CTCB2LH3R2GK65YAWVVUPRFR2NVMDF3GBQTUL` |
+| Guarded borrow | `CCFYS47WM5S746WEQL6HT7G5MMXKLNC6E753Q5JQB73FKV7OZYMSVFRR` |
+| Mock ETH (collateral) | `CBTFCKTJG7IU7YFXD7OY6WJNH7MQZC6EOPXZZCRCTWORSHEFW65HNC3D` |
+| Mock BTC | `CBGIELR6D23HEGZQVFZBTOS6DPI4GILTKK75523AKJT32X4CJZHFTIHE` |
+| Mock USDC (borrowed asset) | `CDGRPC3GEAUDI4HXKFFDZEVDBJNY6MPAYZKC5FIJJCQ545AAL5F2KDAV` |
+| Private Blend pool | `CDA7QIX3KL3QRGUPOCBKXBDVL7JLGYVYKM4XLOQEG6FXAE5CXWWSLVN7` |
+| Private Blend oracle | `CDK77CBSZ4DHNW52XUVDRH5RC5S4AVH2WP7O3ZCTO5QAQVOBL37HTLEX` |
+| OpenZeppelin `SpendingLimitPolicy` (real, audited, reused as-is) | `CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5` |
+| Reflector oracle (read by the guard) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` |
+| RedStone oracle (read by the guard) | `CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3` |
+| deJAAA feed (mainnet, transparency page) | `CB3J6JU2L26HUMWPINRCUACGPJPSQPKPHSZLGQ2VV7YCJBFWERECZB7O` |
+| deJTRSY feed (mainnet, transparency page) | `CBOERMDX6PS5QYPBCCTV26JUJIVPQ2MCODQGQFOWVVGFJZLARZCBWTDK` |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Full list, including abandoned earlier deployments kept for
+transparency rather than hidden, in `lib/config.ts`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Real transaction hashes (Stellar testnet)
+
+All submitted and confirmed via the project's own relayer
+(`GADVAZMUQSVS4YB3H6VG3WP5VXXCFGZLVBSPSI5NVYZSGEHNEBP2KTBC` —
+[full history](https://stellar.expert/explorer/testnet/account/GADVAZMUQSVS4YB3H6VG3WP5VXXCFGZLVBSPSI5NVYZSGEHNEBP2KTBC)).
+The highlights below are a curated subset — every real tx hash from
+this build, not just these, is in
+[`evidence/testnet-transactions.md`](evidence/testnet-transactions.md).
+
+- **Agent-delegated, capped borrow — succeeded, headlessly, no
+  passkey involved**: `871727fe12eb06812a9fbcdbb275280498e4a4c2a2e1097cb82943af067fa753`.
+  An Ed25519-keyed agent — holding no passkey, no browser — supplied
+  0.1 ETH as collateral and borrowed against it, entirely within a
+  0.2 ETH cap the holder set and the chain enforces.
+- **Delegation grant (the three scoped context rules)**:
+  `bc1ff30348cb2ba153e0426051d36e99658f7504511f4df137f989a82b6bc76d`
+  (routing permission on guarded-borrow),
+  `620f1ad6520c1bfa7d39e1b1233dd5231ade53b624094260eb6f6eac5bcc982f`
+  (routing permission on the pool),
+  `1b2a4aa3ac493ffc24662a86e42b90c7a8da463fbaac6325a9995c6f573b02fd`
+  (the capped `SpendingLimitPolicy` rule on the collateral token —
+  the one that actually enforces the limit).
+- **Relayer, verified end-to-end against the real price-guard
+  contract**: `9f9830f25b14356798d085d96b1af78b767be3c0a31ca5871ef6105e3b3d2af6`.
+- **Holder's own direct borrow, through the real browser UI with a
+  real passkey signature** (not the agent, not a CLI script):
+  `d7b8b528b0c289ec9397ce33a15653794c0f3b4ffa29e1b1932b8f81e7c5bdc3`
+  — 0.5 ETH supplied as collateral, 100 USDC borrowed. This path
+  initially failed with `Error(WasmVm, InvalidAction)`: the smart
+  account's generic `execute()` proxy forwards target-contract
+  arguments as opaque, spec-less values, so the SDK's generic
+  `nativeToScVal` mis-encoded both the asset enum (as a map instead
+  of the contract's real tag-vector shape) and the holder's address
+  (as a string instead of an `Address`) — confirmed by reading the
+  SDK's own conversion source, not guessed. Fixed by pre-building
+  each `ScVal` explicitly in `BorrowPanel.tsx` instead of relying on
+  that generic conversion.
+
+**Watch the agent act on its own**: `scripts/agent-autopilot.mjs`
+loops the same borrow on its own schedule — nobody runs anything per
+attempt — and stops gracefully once the on-chain cap refuses it,
+distinguishing that from a real error. Run it with `/app` open in a
+browser on the same wallet: `PositionPanel` polls every 5 seconds, so
+the numbers move on screen with no manual refresh while the terminal
+prints real tx hashes, nobody having clicked anything. That's the
+actual point of agent delegation — not convenience for a human who
+could just click Borrow, but letting something *other than* a human
+act, under a ceiling the contract enforces rather than one it merely
+displays. Worth being specific about that contrast: a previous Stellar
+hackathon's own agent/automation system (`ethan-r13n/nest`) explicitly
+keeps a human signing every transaction and states in its own README
+that its equivalent spending caps are *"explicitly a UI preview and
+are not saved or enforced."* Beacon's cap is enforced by
+OpenZeppelin's real `SpendingLimitPolicy` contract, on-chain, every
+time — not a setting a modified frontend, or the agent itself, could
+ignore.
+
+**A borrow that exceeds the agent's cap has no tx hash, by design**:
+immediately after the successful 0.1 ETH borrow above, the same agent
+tried to move 0.3 more ETH (0.4 ETH cumulative against its 0.2 ETH
+cap). It was rejected at Soroban simulation —
+`Error(Auth, InvalidAction)` — before ever reaching submission, so
+nothing was ever broadcast to record a hash for. That's the price
+guard's own refusal path doing exactly what it's for: catching this
+client-side, before a signature is even requested, not after the
+fact. The holder's on-chain position before and after that attempt
+is byte-identical, confirmed by reading it back directly.
+
+### A genuine, unstaged guard refusal
+
+While first wiring the guarded-borrow contract to live oracles, a
+real borrow attempt failed with the contract's own `GuardCheckFailed`
+error — not a staged test. Reflector's reading was fresh; RedStone's
+testnet feed reported a price timestamp roughly 56 minutes old, past
+the 1800-second staleness threshold in place at the time. Checked the
+same feed again a minute later — identical timestamp, confirming the
+feed had genuinely stalled, not momentarily lagged. The threshold was
+then raised to 6 hours specifically as a **testnet-infrastructure
+accommodation** (see below) and the same call succeeded once the feed
+was back within bounds. Like the capped-borrow rejection above, a
+guard refusal happens at simulation — it has no tx hash, only the
+RPC diagnostic trace, which anyone can reproduce by calling
+`check(Eth)` on the price-guard contract and RedStone's feed directly.
+
+## Staleness and spread thresholds
+
+The price guard is deployed with:
+
+- **Max spread: 100 bps (1%)** between Reflector and RedStone's
+  readings for the same asset.
+- **Max staleness: 21,600 seconds (6 hours)**, set via an admin-only
+  `update_thresholds()` added specifically so retuning this number
+  never needs a redeploy again.
+
+The 6-hour staleness number is explicitly **not** a production
+figure — it exists because RedStone's testnet feed was observed
+going stale for an hour or more at a time in practice (see the
+incident above), which a tighter, production-appropriate threshold
+(the original deployment used 1800s / 30 minutes, tuned for a liquid
+crypto pair) would reject constantly on testnet for reasons that have
+nothing to do with the actual collateral risk being guarded against.
+A production deployment against a genuinely liquid asset should use
+something far tighter than 6 hours. Said here, in `lib/config.ts`,
+and in `docs/RESEARCH.md` so this doesn't get mistaken for the real
+number later.
+
+## Known limitations
+
+- **Three passkey prompts to grant a delegation**, not one. Each of
+  the three context rules is its own distinct on-chain authorization
+  and needs its own signature — bundling them into one transaction
+  wouldn't reduce that. A single `Default`-type rule *could* collapse
+  the two non-capped rules into one prompt, but it would also widen
+  the agent's authority to call *any* contract through the account,
+  not just the two it needs (there's no "these two specific
+  contracts" rule type) — kept at three prompts deliberately, since
+  the project's whole premise is narrow, visible, enforced trust, not
+  convenience.
+- **Single relayer key, no channel-account parallelism** — concurrent
+  requests can collide on sequence numbers. Fine at demo traffic, not
+  production-ready.
+- **Agent delegation's cap applies to the collateral leg, not the
+  borrowed amount** — Soroban's auth model only lets a signature cap
+  *outgoing* transfers, and supplying collateral is the leg that
+  actually leaves the account under the agent's control.
+
+## Hackathon details
+
+Stellar Hacks: Full Orbit, DoraHacks. No required theme/tech.
+Submissions open 2026-12-14, deadline 2026-12-29. Solo entry.

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type GuardReading = {
   source: string;
@@ -66,9 +67,11 @@ export function GuardPanel({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // No reset of `loading`/`error` here: the parent remounts this
+    // component with a fresh `key={asset}` on every asset change, so
+    // the initial state above already covers it — resetting again
+    // would just be a synchronous setState-in-effect for no reason.
     let cancelled = false;
-    setLoading(true);
-    setError(null);
     fetch(`/api/guard/${asset}`)
       .then((res) => res.json())
       .then((json) => {
@@ -105,7 +108,10 @@ export function GuardPanel({
         </Badge>
 
         {loading ? (
-          <Skeleton className="h-9 w-40" />
+          <>
+            <Skeleton className="h-9 w-40 border-2 border-transparent" />
+            <Skeleton className="h-5 w-32" />
+          </>
         ) : error || !data ? (
           <span className="font-display text-2xl uppercase tracking-wide text-guard-fail">
             Unavailable
@@ -123,9 +129,19 @@ export function GuardPanel({
         )}
 
         {data && (
-          <Badge variant={data.passed ? "secondary" : "destructive"} className="font-data">
-            {REASON_LABELS[data.reason] ?? data.reason} · {data.spreadBps} bps
-          </Badge>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Badge variant={data.passed ? "secondary" : "destructive"} className="font-data">
+                  {REASON_LABELS[data.reason] ?? data.reason} · {data.spreadBps} bps
+                </Badge>
+              }
+            />
+            <TooltipContent>
+              bps = basis points, 1/100th of a percent — the gap between the two
+              oracle prices below.
+            </TooltipContent>
+          </Tooltip>
         )}
       </div>
 
@@ -134,6 +150,25 @@ export function GuardPanel({
 
       {/* Manifest */}
       <div className="flex-1 p-2">
+        {loading && (
+          <Table>
+            <TableBody>
+              {["reflectr", "redstone"].map((source) => (
+                <TableRow key={source}>
+                  <TableCell className="font-body text-muted-foreground">
+                    {SOURCE_LABELS[source]}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Skeleton className="ml-auto h-4 w-20" />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Skeleton className="ml-auto h-4 w-14" />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
         {error && <p className="p-3 font-body text-sm text-guard-fail">{error}</p>}
         {data && (
           <Table>

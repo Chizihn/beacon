@@ -1,6 +1,6 @@
-import { Client, type AssembledTransaction } from "@stellar/stellar-sdk/contract";
+import { type AssembledTransaction } from "@stellar/stellar-sdk/contract";
 import { TESTNET } from "@/lib/config";
-import { getNetworkConfig, type NetworkName } from "@/lib/stellar/rpc";
+import { getContractClient, type NetworkName } from "@/lib/stellar/rpc";
 
 /**
  * Typed client for the price-guard contract (contracts/contracts/price-guard),
@@ -39,7 +39,6 @@ interface PriceGuardMethods {
 }
 
 export async function getPriceGuardClient(network: NetworkName = "testnet") {
-  const cfg = getNetworkConfig(network);
   const contractId =
     network === "testnet"
       ? TESTNET.contracts.priceGuard
@@ -47,11 +46,7 @@ export async function getPriceGuardClient(network: NetworkName = "testnet") {
           throw new Error("No price-guard deployment on mainnet — only testnet for now.");
         })();
 
-  return Client.from<PriceGuardMethods>({
-    contractId,
-    networkPassphrase: cfg.networkPassphrase,
-    rpcUrl: cfg.rpcUrl,
-  });
+  return getContractClient<PriceGuardMethods>(contractId, network);
 }
 
 /** Read-only convenience wrapper: simulate `check(asset)` and return the

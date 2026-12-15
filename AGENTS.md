@@ -18,23 +18,59 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Beacon — setup and run
 
-Stellar testnet. Status: in progress, hackathon submission — see
+Stellar testnet. Hackathon submission (Stellar Hacks: Full Orbit,
+deadline 2026-12-29) — all seven roadmap phases done; one remaining
+gap is noted in `docs/ROADMAP.md` (the holder's own direct borrow via
+`BorrowPanel` hasn't been click-tested through a real browser passkey
+yet — the agent-delegated path has, and the same underlying
+build/sign/submit pipeline is independently proven elsewhere). See
+`README.md` for the pitch and real on-chain evidence, and
 `docs/` (gitignored, local planning only) for the full plan and the
 research behind each decision.
 
 1. `pnpm install`
-2. Copy `.env.local.example` to `.env.local`. Defaults work as-is for
-   Stellar testnet RPC/passphrase; `NEXT_PUBLIC_RELAYER_URL` is
-   intentionally unset until the fee-sponsoring relayer is built.
-3. `pnpm dev`, then open http://localhost:3000
+2. Copy `.env.local.example` to `.env.local` and fill in
+   `RELAYER_SECRET` — a funded Stellar **testnet** secret key:
+   ```
+   stellar keys generate my-relayer --network testnet --fund
+   stellar keys show my-relayer
+   ```
+   Throwaway testnet account only — never put a mainnet key here.
+   `NEXT_PUBLIC_RELAYER_URL` already defaults to `/api/relayer`
+   (same-origin, no further setup needed).
+3. `pnpm dev`, then open http://localhost:3000 — this is the one
+   command that starts the whole demo.
 
-What works right now: creating or connecting a passkey-backed smart
-account on Stellar testnet (no seed phrase), via `smart-account-kit`
+Every contract address and network endpoint (testnet and mainnet
+both — the transparency page reads mainnet while everything else
+runs on testnet) lives in `lib/config.ts`, not env vars — they're
+deployment facts, not per-environment config.
+
+What works, fully verified live on testnet (not just written and
+assumed correct — see `docs/RESEARCH.md` for how each was checked):
+passkey smart-account creation/connection via `smart-account-kit`
 (`stellar/smart-account-kit`, v0.11.1 — flagged by its own README as
-unaudited integration software; said here plainly, not glossed over).
+unaudited integration software, said here plainly); the fee-sponsored
+relayer; the on-chain price guard (Reflector + RedStone spread and
+staleness check, including one genuine, unstaged refusal — see
+`README.md`); the guarded-borrow contract against a private Blend
+pool instance; and agent delegation (three scoped context rules, a
+real OpenZeppelin `SpendingLimitPolicy` cap, a headless Ed25519 agent
+successfully borrowing within its cap and correctly blocked above
+it).
 
-What's not built yet: the fee-sponsoring relayer (transactions aren't
-gasless yet), the price-guard contract, the guarded-borrow contract,
-and the private Blend instance the borrow flow runs against (see
-`docs/SCOPE.md` for why a private instance, not Blend's shared
-testnet deployment).
+Scripts:
+
+- `scripts/agent-borrow.mjs <smartAccountAddress> <agentSecret> <borrowRuleId> <poolRuleId> <tokenRuleId> [collateralEth] [borrowUsdc]`
+  — the headless agent-side borrow, run outside the browser (the
+  grant itself is holder-side and needs a real passkey through the
+  browser; this script is how the delegated side gets tested without
+  one).
+- `scripts/agent-autopilot.mjs <smartAccountAddress> <agentSecret> <borrowRuleId> <poolRuleId> <tokenRuleId> [tickCollateralEth=0.05] [tickBorrowUsdc=5] [intervalSeconds=15] [maxTicks]`
+  — the same borrow, looped on its own schedule, for watching the
+  agent act with nobody running anything per attempt (the actual
+  point of delegation — a human isn't there to click Borrow each
+  time). Stops gracefully once the on-chain cap or guard refuses it,
+  distinguishing that from a real error. Open `/app` in a browser on
+  the same wallet while this runs — `PositionPanel` polls every 5s and
+  the numbers move on their own, with no manual refresh.

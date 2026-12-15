@@ -70,10 +70,21 @@ export function RwaTransparencyPanel() {
       {error && <p className="font-body text-sm text-guard-fail">{error}</p>}
 
       {!error && !readings && (
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
+        <Table>
+          <TableBody>
+            {(["deJAAA", "deJTRSY"] as const).map((symbol) => (
+              <TableRow key={symbol}>
+                <TableCell className="font-body text-muted-foreground">{LABELS[symbol]}</TableCell>
+                <TableCell className="text-right">
+                  <Skeleton className="ml-auto h-4 w-16" />
+                </TableCell>
+                <TableCell className="text-right">
+                  <Skeleton className="ml-auto h-4 w-14" />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
 
       {readings && (
@@ -95,7 +106,7 @@ export function RwaTransparencyPanel() {
       )}
 
       <p className="font-data text-xs text-muted-foreground">
-        Source: RedStone's real mainnet price feeds, read directly from Stellar —
+        Source: RedStone&apos;s real mainnet price feeds, read directly from Stellar —
         verify yourself with <code>stellar contract invoke</code> against the
         addresses in <code>lib/config.ts</code>.
       </p>
