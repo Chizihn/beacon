@@ -6,6 +6,7 @@ import { useWallet } from "@/components/WalletProvider";
 import { getSmartAccountKit } from "@/lib/smartAccountKit";
 import { TESTNET } from "@/lib/config";
 import { recordActivity } from "@/lib/activityLog";
+import { runAgentBorrow, runAgentRepay, type AgentActionResult, type AgentRuleIds } from "@/lib/stellar/agentTester";
 import { useTransactionResult } from "@/components/TransactionResultDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -114,11 +115,16 @@ export function AgentDelegationPanel() {
   // it's shown once, at grant time, same as a real agent would hold it
   // independently rather than the holder's browser keeping it around).
   const [recoveredAgentAddress, setRecoveredAgentAddress] = useState<string | null>(null);
-  const [capAmount, setCapAmount] = useState("5");
-  const [repayCapAmount, setRepayCapAmount] = useState("50");
+  const [capAmount, setCapAmount] = useState("0.2");
+  const [repayCapAmount, setRepayCapAmount] = useState("25");
   const [periodLedgers, setPeriodLedgers] = useState("17280"); // ~1 day at 5s/ledger
-  const [ruleIds, setRuleIds] = useState<
-    { borrow: number; pool: number; token: number; usdc: number } | null
+  const [ruleIds, setRuleIds] = useState<AgentRuleIds | null>(null);
+  const [agentCollateralEth, setAgentCollateralEth] = useState("0.1");
+  const [agentBorrowUsdc, setAgentBorrowUsdc] = useState("10");
+  const [agentRepayUsdc, setAgentRepayUsdc] = useState("5");
+  const [agentTesting, setAgentTesting] = useState(false);
+  const [agentTestResult, setAgentTestResult] = useState<
+    (AgentActionResult & { action: string }) | null
   >(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSyncing, setIsSyncing] = useState(Boolean(contractId));
@@ -170,6 +176,54 @@ export function AgentDelegationPanel() {
     setAgentKeypair(Keypair.random());
     setRecoveredAgentAddress(null);
     setRuleIds(null);
+    setAgentTestResult(null);
+  }
+
+  async function handleTestBorrow(collateralEth: string, borrowUsdc: string, action: string) {
+    if (!contractId || !agentKeypair || !ruleIds) return;
+    setAgentTesting(true);
+    setAgentTestResult(null);
+    try {
+      const result = await runAgentBorrow({
+        smartAccountAddress: contractId,
+        agentKeypair,
+        ruleIds,
+        collateralEth,
+        borrowUsdc,
+      });
+      setAgentTestResult({ ...result, action });
+      recordActivity(contractId, {
+        label: `${action} (${collateralEth} ETH / ${borrowUsdc} USDC)`,
+        hash: result.success ? result.hash : undefined,
+        success: result.success,
+        detail: result.success ? undefined : result.error,
+      });
+    } finally {
+      setAgentTesting(false);
+    }
+  }
+
+  async function handleTestRepay() {
+    if (!contractId || !agentKeypair || !ruleIds) return;
+    setAgentTesting(true);
+    setAgentTestResult(null);
+    try {
+      const result = await runAgentRepay({
+        smartAccountAddress: contractId,
+        agentKeypair,
+        ruleIds,
+        repayUsdc: agentRepayUsdc,
+      });
+      setAgentTestResult({ ...result, action: "Agent repay" });
+      recordActivity(contractId, {
+        label: `Agent repay (${agentRepayUsdc} USDC)`,
+        hash: result.success ? result.hash : undefined,
+        success: result.success,
+        detail: result.success ? undefined : result.error,
+      });
+    } finally {
+      setAgentTesting(false);
+    }
   }
 
   async function handleGrant() {
@@ -301,6 +355,7 @@ export function AgentDelegationPanel() {
       setRuleIds(null);
       setAgentKeypair(null);
       setRecoveredAgentAddress(null);
+      setAgentTestResult(null);
       showResult({
         success: true,
         title: "Agent delegation revoked",
@@ -447,7 +502,136 @@ export function AgentDelegationPanel() {
 
           {ruleIds !== null && (
             <>
-              <Button variant="destructive" disabled={isSubmitting} onClick={handleRevoke}>
+              {agentKeypair && (
+                <div className="flex flex-col gap-3 border border-dashed border-border bg-muted/20 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-sm uppercase tracking-wide">
+                      Test delegated agent
+                    </span>
+                    <Badge variant="outline" className="font-data text-[10px]">
+                      No passkey prompt
+                    </Badge>
+                  </div>
+                  <p className="font-body text-xs text-muted-foreground">
+                    Signs with the agent&apos;s Ed25519 key directly and submits via the
+                    relayer — same path as <code>scripts/agent-borrow.mjs</code> and the
+                    MCP server.
+                  </p>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="flex flex-col gap-1">
+                      <Label htmlFor="agent-eth" className="text-xs">
+                        Borrow ETH
+                      </Label>
+                      <Input
+                        id="agent-eth"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={agentCollateralEth}
+                        onChange={(e) => setAgentCollateralEth(e.target.value)}
+                        className="h-8 font-data text-xs"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <Label htmlFor="agent-usdc" className="text-xs">
+                        Borrow USDC
+                      </Label>
+                      <Input
+                        id="agent-usdc"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={agentBorrowUsdc}
+                        onChange={(e) => setAgentBorrowUsdc(e.target.value)}
+                        className="h-8 font-data text-xs"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <Label htmlFor="agent-repay" className="text-xs">
+                        Repay USDC
+                      </Label>
+                      <Input
+                        id="agent-repay"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={agentRepayUsdc}
+                        onChange={(e) => setAgentRepayUsdc(e.target.value)}
+                        className="h-8 font-data text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      disabled={agentTesting || isSubmitting}
+                      onClick={() =>
+                        handleTestBorrow(agentCollateralEth, agentBorrowUsdc, "Agent borrow")
+                      }
+                    >
+                      {agentTesting ? "Running…" : "Borrow as agent"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={agentTesting || isSubmitting}
+                      onClick={() => {
+                        const overCapEth = (Math.max(Number(capAmount) || 0.2, 0.05) + 0.1).toFixed(
+                          2
+                        );
+                        handleTestBorrow(overCapEth, agentBorrowUsdc, "Over-cap test");
+                      }}
+                    >
+                      Test over-cap borrow
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={agentTesting || isSubmitting}
+                      onClick={handleTestRepay}
+                    >
+                      Repay as agent
+                    </Button>
+                  </div>
+
+                  {agentTestResult && (
+                    <div className="flex flex-col gap-1 border-t border-border pt-2 font-body text-xs">
+                      {agentTestResult.success ? (
+                        <>
+                          <span className="text-guard-pass">
+                            {agentTestResult.action} succeeded (no passkey used).
+                          </span>
+                          <a
+                            href={`https://stellar.expert/explorer/testnet/tx/${agentTestResult.hash}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-data text-accent underline-offset-4 hover:underline"
+                          >
+                            View tx {agentTestResult.hash.slice(0, 10)}… ↗
+                          </a>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-guard-fail">
+                            {agentTestResult.action} refused on-chain:
+                          </span>
+                          <code className="break-all font-data text-[11px] text-muted-foreground">
+                            {agentTestResult.error}
+                          </code>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <Button
+                variant="destructive"
+                disabled={isSubmitting || agentTesting}
+                onClick={handleRevoke}
+              >
                 {isSubmitting ? "Revoking (4 transactions)…" : "Revoke delegation"}
               </Button>
               {revokeStep > 0 && <StepIndicator steps={REVOKE_STEP_LABELS} current={revokeStep} />}

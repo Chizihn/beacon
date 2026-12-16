@@ -4,7 +4,7 @@ Borrow against tokenized real-world-asset collateral on Stellar — no
 seed phrase, no gas, and a price guard enforced on-chain, where a
 modified frontend can't skip it.
 
-Built solo for **Stellar Hacks: Full Orbit** (DoraHacks). Runs on
+Built for **Stellar Hacks: Full Orbit** (DoraHacks). Runs on
 **Stellar testnet** — nothing here implies real money or real users;
 every balance in this README is a seeded testnet account.
 
