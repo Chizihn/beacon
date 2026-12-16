@@ -21,7 +21,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 Stellar testnet. Hackathon submission (Stellar Hacks: Full Orbit,
 deadline 2026-12-29) — all seven roadmap phases done and verified
 live, plus post-MVP additions (an MCP server, repay/withdraw for both
-the holder and the agent, a live oracle-attack demo). See
+the holder and the agent, a live oracle-attack demo, a real ML-DSA
+smart account, and a test-collateral faucet so a fresh wallet on the
+live site can actually try borrowing). See
 `README.md` for the pitch and real on-chain evidence, and
 `docs/` (gitignored, local planning only) for the full plan and the
 research behind each decision.
@@ -35,7 +37,12 @@ research behind each decision.
    ```
    Throwaway testnet account only — never put a mainnet key here.
    `NEXT_PUBLIC_RELAYER_URL` already defaults to `/api/relayer`
-   (same-origin, no further setup needed).
+   (same-origin, no further setup needed). Also fill in
+   `GUARD_ADMIN_SECRET` (`stellar keys show beacon-blend-admin`, or
+   generate your own and set it as that contract's admin) — needed
+   for the "simulate an oracle attack" demo and the `/api/faucet`
+   test-collateral button; both build/sign/submit directly via
+   `@stellar/stellar-sdk` now, not a locally-configured CLI identity.
 3. `pnpm dev`, then open http://localhost:3000 — this is the one
    command that starts the whole demo.
 

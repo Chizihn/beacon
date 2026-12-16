@@ -8,6 +8,10 @@ Built solo for **Stellar Hacks: Full Orbit** (DoraHacks). Runs on
 **Stellar testnet** — nothing here implies real money or real users;
 every balance in this README is a seeded testnet account.
 
+**Live demo: [beacon.chizihn.com](https://beacon.chizihn.com)** — connect
+a wallet and click "Get test collateral" to try a real borrow with no
+setup.
+
 ## The problem
 
 Stellar's tokenized RWA market (treasuries, funds — SAFO, SWEEP,
@@ -38,6 +42,9 @@ get someone to use the one that's there.
   agent can use it directly (see [below](#an-ai-agent-can-use-this-directly)).
 - **Borrow history** and a **repay/withdraw-collateral** flow, so a
   position opened through the app can also be closed through it.
+- **A test-collateral faucet** — a brand-new wallet on the live site
+  has nothing to borrow against; "Get test collateral" mints mock
+  ETH/BTC directly to it, one mint per address.
 
 Who it's for: an RWA holder on Stellar who wants to borrow against
 that holding without (a) needing XLM for gas, (b) managing a seed

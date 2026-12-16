@@ -1,9 +1,22 @@
 import type { Metadata } from "next";
 import { RwaTransparencyPanel } from "@/components/RwaTransparencyPanel";
 
+const TITLE = "Beacon — Transparency";
+const DESCRIPTION = "Live mainnet prices for Centrifuge's tokenized RWA funds, no wallet required.";
+
 export const metadata: Metadata = {
-  title: "Beacon — Transparency",
-  description: "Live mainnet prices for Centrifuge's tokenized RWA funds, no wallet required.",
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: TITLE,
+    description: DESCRIPTION,
+  },
 };
 
 export default function TransparencyPage() {

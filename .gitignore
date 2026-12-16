@@ -30,8 +30,12 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files — but not the example template, which has no real
+# secrets and is what README.md/AGENTS.md's setup steps actually copy
+# from; the broader .env* pattern was silently swallowing it too,
+# so it had never actually been pushed
 .env*
+!.env.local.example
 
 # vercel
 .vercel

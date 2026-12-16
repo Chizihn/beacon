@@ -64,7 +64,7 @@ function deployerKeypair() {
 
 async function main() {
   const mode = process.argv[2] === "tampered" ? "tampered" : "valid";
-  const { secretKey, publicKey } = seedToPqKeypair();
+  const { secretKey } = seedToPqKeypair();
   console.log(`Mode: ${mode}`);
   console.log(`pq-account:   ${PQ_ACCOUNT}`);
   console.log(`pq-protected: ${PQ_PROTECTED}`);

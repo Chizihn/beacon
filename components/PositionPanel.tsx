@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -40,6 +41,8 @@ const POLL_INTERVAL_MS = 5000;
 export function PositionPanel({ contractId }: { contractId: string }) {
   const [data, setData] = useState<PositionResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [funding, setFunding] = useState(false);
+  const [faucetError, setFaucetError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -68,6 +71,27 @@ export function PositionPanel({ contractId }: { contractId: string }) {
     };
   }, [contractId]);
 
+  const hasNoCollateral = data?.balances.eth === "0" && data?.balances.btc === "0";
+
+  async function requestTestCollateral() {
+    setFunding(true);
+    setFaucetError(null);
+    try {
+      const res = await fetch("/api/faucet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address: contractId }),
+      });
+      const json = await res.json();
+      if (!json.success) setFaucetError(json.error ?? "Faucet request failed");
+      // Balances catch up on the next 5s poll — no need to force one.
+    } catch (err) {
+      setFaucetError(err instanceof Error ? err.message : "Faucet request failed");
+    } finally {
+      setFunding(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-2 border border-border p-5">
       <div className="flex items-center justify-between">
@@ -78,6 +102,25 @@ export function PositionPanel({ contractId }: { contractId: string }) {
       </div>
 
       {error && <p className="font-body text-sm text-guard-fail">{error}</p>}
+
+      {hasNoCollateral && (
+        <div className="flex flex-col gap-2 border border-dashed border-border bg-muted/30 p-3">
+          <p className="font-body text-sm text-muted-foreground">
+            This wallet has no test collateral yet. Get some mock ETH and BTC — testnet
+            only, no real value — to try a real borrow.
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="self-start"
+            disabled={funding}
+            onClick={requestTestCollateral}
+          >
+            {funding ? "Requesting…" : "Get test collateral"}
+          </Button>
+          {faucetError && <p className="font-body text-xs text-guard-fail">{faucetError}</p>}
+        </div>
+      )}
 
       <Table>
         <TableHeader>

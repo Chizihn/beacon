@@ -27,10 +27,29 @@ const plexMono = IBM_Plex_Mono({
   weight: ["400", "500"],
 });
 
+const SITE_URL = "https://beacon.chizihn.com";
+const OG_IMAGE = "/beacon-icon.png";
+const TAGLINE =
+  "Borrow against tokenized RWA collateral on Stellar — no seed phrase, no gas, and a price guard enforced on-chain, where a modified frontend can't skip it.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Beacon",
-  description:
-    "A visible, on-chain-enforced price guard for borrowing against tokenized RWA on Stellar.",
+  description: TAGLINE,
+  openGraph: {
+    title: "Beacon",
+    description: TAGLINE,
+    url: SITE_URL,
+    siteName: "Beacon",
+    images: [OG_IMAGE],
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "Beacon",
+    description: TAGLINE,
+    images: [OG_IMAGE],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
