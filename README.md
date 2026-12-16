@@ -1,11 +1,14 @@
 # Beacon
 
-**Stellar Hacks: Full Orbit** (DoraHacks) submission. Solo entry.
-Network: **Stellar testnet** (stated plainly — nothing here implies
-real money or real users; every balance below is a seeded testnet
-account).
+Borrow against tokenized real-world-asset collateral on Stellar — no
+seed phrase, no gas, and a price guard enforced on-chain, where a
+modified frontend can't skip it.
 
-## What this is
+Built solo for **Stellar Hacks: Full Orbit** (DoraHacks). Runs on
+**Stellar testnet** — nothing here implies real money or real users;
+every balance in this README is a seeded testnet account.
+
+## The problem
 
 Stellar's tokenized RWA market (treasuries, funds — SAFO, SWEEP,
 JQQQ, Centrifuge's deJAAA/deJTRSY, etc.) is roughly $3-5 billion.
@@ -15,29 +18,49 @@ an RWA holding on Blend already works technically — almost nobody
 does it. Beacon's bet is that the gap is trust and friction, not a
 missing mechanism, so it doesn't build another way to borrow against
 RWA (that exists already) — it builds the thing that might actually
-get someone to use the one that's there:
+get someone to use the one that's there.
 
-1. **A passkey smart account.** No seed phrase. Fees are paid by a
-   sponsoring relayer, so a user never needs to hold XLM just to
-   borrow against an asset they already have.
-2. **A visible, on-chain-enforced price guard.** Before a borrow
-   goes through, the contract itself — not just the frontend — reads
-   two independent oracles (Reflector and RedStone) for the
-   collateral asset, computes their spread and staleness, and
-   refuses the borrow if either is out of bounds. The frontend shows
-   the live numbers (spread in bps, each source's age), not just a
-   pass/fail light.
-3. **Capped, policy-enforced agent delegation.** A holder can grant a
-   second, headless key (no biometric ceremony needed) the narrow
-   right to borrow on their behalf, capped to a maximum amount of
-   collateral it can move, enforced by an on-chain spending-limit
-   policy — not a client-side allowance.
+## Features
+
+- **Passkey smart account** — no seed phrase, no browser extension. A
+  sponsoring relayer pays transaction fees, so you never need to hold
+  XLM just to borrow against an asset you already have.
+- **On-chain price guard** — before any borrow, the contract itself
+  (not just the frontend) reads two independent oracles (Reflector
+  and RedStone) for the collateral asset, computes their spread and
+  staleness, and refuses the borrow if either is out of bounds. The
+  UI shows the live numbers — spread in bps, each source's age — not
+  just a pass/fail light.
+- **Capped, policy-enforced agent delegation** — grant a second,
+  headless key the narrow right to borrow and repay on your behalf,
+  bounded by an on-chain `SpendingLimitPolicy`, not a client-side
+  allowance. Exposed as a real MCP server, so any MCP-compatible AI
+  agent can use it directly (see [below](#an-ai-agent-can-use-this-directly)).
+- **Borrow history** and a **repay/withdraw-collateral** flow, so a
+  position opened through the app can also be closed through it.
 
 Who it's for: an RWA holder on Stellar who wants to borrow against
 that holding without (a) needing XLM for gas, (b) managing a seed
 phrase, or (c) trusting a number they can't see the sourcing for. And
 anyone who wants an agent to manage that borrowing on their behalf,
 within a cap they set and the contract enforces.
+
+## Quick start
+
+```bash
+pnpm install
+cp .env.local.example .env.local
+# Fill in RELAYER_SECRET — a funded Stellar TESTNET secret key:
+#   stellar keys generate my-relayer --network testnet --fund
+#   stellar keys show my-relayer
+# Throwaway testnet account only. Never put a mainnet key here.
+pnpm dev
+```
+
+Open http://localhost:3000. One command starts the whole demo —
+`pnpm dev`. Every contract/network address is a deployment fact, not
+environment config, so it lives in `lib/config.ts`, not `.env`. See
+`AGENTS.md` for the same steps plus the full env var list.
 
 ## What's real vs. what's a stand-in
 
@@ -70,32 +93,14 @@ judge can't independently confirm doesn't count as done anyway.
   mainnet, so there's no real cross-oracle spread to show there yet.
   It exists to make the $2M-vs-$3-5B utilization gap citable and
   checkable, not to let you borrow against it.
-- **Not built**: anything beyond the above. No transaction-history
-  page (recent activity is a local, per-browser log — the chain
-  itself is the real record); no second collateral asset; no
+- **Not built**: anything beyond the above. No application database
+  (borrow history is a local, per-browser log — the chain itself is
+  the real record, which `/history` says plainly on the page); no
   production-grade relayer (single funded key, no channel-account
   parallelism — fine at hackathon-demo traffic, not production
   infrastructure).
 
-## How to run it
-
-```bash
-pnpm install
-cp .env.local.example .env.local
-# Fill in RELAYER_SECRET — a funded Stellar TESTNET secret key:
-#   stellar keys generate my-relayer --network testnet --fund
-#   stellar keys show my-relayer
-# Throwaway testnet account only. Never put a mainnet key here.
-pnpm dev
-```
-
-Open http://localhost:3000. One command starts the whole demo —
-`pnpm dev`. Every contract/network address is a deployment fact, not
-environment config, so it lives in `lib/config.ts`, not `.env`.
-
-See `AGENTS.md` for the same steps plus the full env var list.
-
-## Architecture, briefly
+## Architecture
 
 - `lib/config.ts` — single source of truth for every contract
   address and RPC endpoint this project uses, testnet and mainnet
@@ -107,11 +112,12 @@ See `AGENTS.md` for the same steps plus the full env var list.
   on-chain, then cross-calls into the private Blend pool's borrow.
 - Smart account — `stellar/smart-account-kit` (WebAuthn passkey +
   Ed25519 agent signers), fees sponsored via `app/api/relayer`.
-- Agent delegation — `kit.rules.add()` creates three narrowly-scoped
+- Agent delegation — `kit.rules.add()` creates four narrowly-scoped
   context rules (routing permission on `guarded_borrow`, routing
-  permission on the pool, and a capped `SpendingLimitPolicy` on the
-  collateral token specifically) rather than one broad rule, so the
-  agent's authority never exceeds exactly what it needs.
+  permission on the pool, and a capped `SpendingLimitPolicy` each on
+  the collateral token and on USDC) rather than one broad rule, so
+  the agent's authority never exceeds exactly what it needs — it can
+  draw a credit line down and pay it back, each capped separately.
 - Borrow history (`/history`) — a per-browser log, not a database
   (this project deliberately has none). Each borrow's guard verdict is
   captured live at the moment of the action, since the guard's own
@@ -142,6 +148,9 @@ or via `stellar contract invoke`.
 | RedStone oracle (read by the guard) | `CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3` |
 | deJAAA feed (mainnet, transparency page) | `CB3J6JU2L26HUMWPINRCUACGPJPSQPKPHSZLGQ2VV7YCJBFWERECZB7O` |
 | deJTRSY feed (mainnet, transparency page) | `CBOERMDX6PS5QYPBCCTV26JUJIVPQ2MCODQGQFOWVVGFJZLARZCBWTDK` |
+| `pq-signer-proof` (post-quantum primitive proof) | `CCPBT4SB3SN73FITHUVMG5A46SNG62TJ2454FIW4Z7HZ5HRPRPPD6K7J` |
+| `pq-account` (ML-DSA-only smart account) | `CCO4JCJZOCR7GM23BQMMBHTUIVJKN22OLW35ZZAOQQ7HCZQW3W6YHOBA` |
+| `pq-protected` (helper contract for `pq-account`) | `CC5FFNPEZXJLR2XCKM6W3ZVIC7CGV5WHLXSBKTAN6K5IHOIIEIORTMWJ` |
 
 Full list, including abandoned earlier deployments kept for
 transparency rather than hidden, in `lib/config.ts`.
@@ -210,14 +219,9 @@ prints real tx hashes, nobody having clicked anything. That's the
 actual point of agent delegation — not convenience for a human who
 could just click Borrow, but letting something *other than* a human
 act, under a ceiling the contract enforces rather than one it merely
-displays. Worth being specific about that contrast: a previous Stellar
-hackathon's own agent/automation system (`ethan-r13n/nest`) explicitly
-keeps a human signing every transaction and states in its own README
-that its equivalent spending caps are *"explicitly a UI preview and
-are not saved or enforced."* Beacon's cap is enforced by
-OpenZeppelin's real `SpendingLimitPolicy` contract, on-chain, every
-time — not a setting a modified frontend, or the agent itself, could
-ignore.
+displays. Beacon's cap is enforced by OpenZeppelin's real
+`SpendingLimitPolicy` contract, on-chain, every time — not a setting
+a modified frontend, or the agent itself, could ignore.
 
 **A borrow that exceeds the agent's cap has no tx hash, by design**:
 immediately after the successful 0.1 ETH borrow above, the same agent
