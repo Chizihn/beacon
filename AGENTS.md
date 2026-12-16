@@ -117,6 +117,32 @@ already running), or
 to wire it into Claude Code. See `mcp-server/README.md` and
 `README.md`'s "An AI agent can use this directly" section.
 
+`contracts/contracts/pq-signer-proof`: a standalone contract proving
+Stellar's new ML-DSA (post-quantum) host function works on testnet.
+`cargo test` inside that crate re-runs the two unit tests (real
+signature verifies, a tampered one panics) against the real FIPS 204
+test vectors in `src/test.rs`.
+
+`contracts/contracts/pq-account` + `contracts/contracts/pq-protected`:
+a real Soroban `CustomAccountInterface` account whose entire
+authorization is one ML-DSA-44 signature, actually authorizing
+Beacon's real `guarded_borrow` call — not just the primitive proof
+above (see `README.md`'s dedicated section). `pq-account`'s own
+`cargo test` only checks construction/storage; `Hash<32>` (the type
+`__check_auth` receives) can't be constructed outside soroban-sdk's
+own crate, so the real auth path is verified live instead:
+- `node scripts/pq-account-demo.mjs [valid|tampered]` — a minimal
+  `require_auth()` call through `pq-protected`, proving the signing
+  pipeline itself.
+- `node scripts/pq-account-borrow-demo.mjs` — the real thing: builds,
+  ML-DSA-signs (via `@stellar/stellar-sdk`'s own generic
+  `authorizeEntry()` with a custom signer callback — no
+  smart-account-kit support for this account type), and submits a
+  real `guarded_borrow` call for `pq-account`. Needs `beacon-dev-deployer`
+  configured as a `stellar keys` identity (pays the fee; the account
+  itself holds no XLM) and `pq-account` already funded with mock ETH
+  collateral.
+
 Dev-only preview page, not linked from the real product:
 `/dev/dialog-preview` — triggers `TransactionResultDialog` and
 `AgentDelegationPanel`'s step indicator with realistic sample data, no

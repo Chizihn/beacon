@@ -327,6 +327,73 @@ enforces rather than one it merely displays.
   does apply to the actual repaid amount, since repaying is itself an
   outgoing USDC transfer.
 
+## A real post-quantum smart account, authorizing a real guarded borrow
+
+Stellar's Protocol 30 ("Bell") added native ML-DSA (NIST FIPS 204,
+post-quantum) signature verification as a Soroban host function in
+November 2026 — weeks before this hackathon. Confirmed testnet
+availability directly (`protocolVersion: 30` on both networks) rather
+than assuming it, and found that `smart-account-kit` — the library
+Beacon's actual passkey wallet is built on, at its latest published
+version — has no ML-DSA signer type at all, so there was no way to
+add it as a signer option on that wallet without writing a new
+account-contract implementation from scratch.
+
+Started with the smaller, honest version: a standalone contract
+(`contracts/contracts/pq-signer-proof`) proving the primitive itself
+genuinely works on testnet, with a real ML-DSA-44 keypair and
+signature from `@noble/post-quantum`, an audited, maintained
+implementation, not fabricated test data
+(tx `03a3b08114d1dc199135dbcd9b63ef833acfd0a13ffc3016b561f882679f5e62`,
+deployed at `CCPBT4SB3SN73FITHUVMG5A46SNG62TJ2454FIW4Z7HZ5HRPRPPD6K7J`).
+
+That de-risked the primitive; the real ask was further than that — a
+genuine smart account whose *entire* authorization is this signature,
+actually authorizing Beacon's real guarded-borrow flow, not a toy
+call. Built that: `contracts/contracts/pq-account` implements
+Soroban's real `CustomAccountInterface` trait (the same official
+pattern soroban-sdk's own docs demonstrate), storing one ML-DSA-44
+public key and verifying every authorization against it in
+`__check_auth` — no passkey, no Ed25519, no fallback signer anywhere
+in this account's path. Deployed at
+`CCO4JCJZOCR7GM23BQMMBHTUIVJKN22OLW35ZZAOQQ7HCZQW3W6YHOBA`.
+
+The one genuinely open question was signing: `smart-account-kit` has
+no idea this account type exists, so its helpers couldn't be used.
+Solved it without reimplementing Soroban's auth-hashing from scratch,
+by driving `@stellar/stellar-sdk`'s own generic, already-exported
+`authorizeEntry()` with a custom signer callback that returns a raw
+ML-DSA signature `ScVal` directly (`scripts/pq-account-demo.mjs`,
+`scripts/pq-account-borrow-demo.mjs`) — confirmed by reading that
+function's real source, not assumed to exist.
+
+Verified live, twice:
+- A minimal `require_auth()` call through a separate helper contract
+  (`contracts/contracts/pq-protected`), matching soroban-sdk's own
+  doc example almost exactly — proving the signing pipeline itself
+  first, before risking it against the real flow
+  (tx `f115f8203dd760584642a6435bcaa143c20e92fc3414b6be4e5c66f6de9560d4`).
+  A deliberately tampered signature is correctly refused at
+  simulation (`Error(Auth, InvalidAction)`), no tx hash.
+- The real thing: `pq-account`, funded with 0.5 mock ETH
+  (tx `86c281714b89792c43993be671e9d90c357fec9e1a44d52e74240b408a124c50`),
+  calling Beacon's actual `guarded_borrow` — real price-guard check,
+  real Blend collateral supply, real borrow — authorized by nothing
+  but the ML-DSA signature
+  (tx `336b085ec637fb141a9074385874d1396400f9143da8d8e8d775d00067f36b52`).
+  Confirmed afterward via the live position query, not just the
+  success status: 0.5 ETH posted as Blend collateral, ~50 USDC
+  borrowed against it.
+
+Said plainly: this is a separate account, proving the mechanism
+end-to-end against the real product flow — it is not a swap-in
+replacement for Beacon's actual passkey wallet, which still signs
+with a passkey and Ed25519 agent keys for its real users. Making
+ML-DSA an option *on* that wallet would mean rewriting its account
+contract and losing `smart-account-kit`'s relayer/policy tooling
+entirely — a bigger undertaking than this hackathon's timeline could
+responsibly take on, said honestly rather than implied otherwise.
+
 ## Hackathon details
 
 Stellar Hacks: Full Orbit, DoraHacks. No required theme/tech.

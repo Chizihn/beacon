@@ -1,0 +1,22 @@
+[package]
+name = "pq-signer-proof"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["lib", "cdylib"]
+doctest = false
+
+[dependencies]
+# Deliberately NOT `workspace = true`: this is the only crate in the
+# project needing soroban-sdk 30 (ML-DSA host functions, CAP-0087 /
+# Protocol 30 "Bell" — soroban-sdk 29, what every other contract here
+# uses, has no ml_dsa_* bindings at all, confirmed by grepping its
+# real cached source). Stable, not a release candidate — checked
+# `cargo search` directly rather than assuming only the rc existed.
+soroban-sdk = "30.0.0"
+
+[dev-dependencies]
+soroban-sdk = { version = "30.0.0", features = ["testutils"] }
+hex = "0.4"

@@ -1,8 +1,7 @@
 # Testnet transactions
 
 Every real, independently-verifiable Stellar testnet transaction from
-this build, pulled directly from Horizon (not hand-copied from notes)
-by the two accounts that submitted them. `README.md`'s evidence
+this build, pulled directly from Horizon (not hand-copied from notes)`README.md`'s evidence
 section quotes a curated handful with full context; this file is the
 complete list, so nothing is cherry-picked. Open any hash at
 `https://stellar.expert/explorer/testnet/tx/<hash>` to verify it
@@ -29,14 +28,26 @@ yourself.
 | What | Tx hash | Notes |
 | --- | --- | --- |
 | Relayer verified end-to-end against the price guard | `9f9830f25b14356798d085d96b1af78b767be3c0a31ca5871ef6105e3b3d2af6` | First real relayer-submitted call, before any UI existed. |
-| Agent-delegated capped borrow succeeds (0.1 ETH / ~1 USDC) | `871727fe12eb06812a9fbcdbb275280498e4a4c2a2e1097cb82943af067fa753` | Headless, no passkey. |
-| Delegation grant: routing rule on `guarded_borrow` | `bc1ff30348cb2ba153e0426051d36e99658f7504511f4df137f989a82b6bc76d` | Rule #6. |
-| Delegation grant: routing rule on the pool | `620f1ad6520c1bfa7d39e1b1233dd5231ade53b624094260eb6f6eac5bcc982f` | Rule #7. |
-| Delegation grant: capped `SpendingLimitPolicy` rule | `1b2a4aa3ac493ffc24662a86e42b90c7a8da463fbaac6325a9995c6f573b02fd` | Rule #8 — the one that actually enforces the 0.2 ETH cap. |
+| Agent-delegated capped borrow succeeds (0.1 ETH / ~1 USDC) | `871727fe12eb06812a9fbcdbb275280498e4a4c2a2e1097cb82943af067fa753` | Headless, no passkey. Original 3-rule delegation. |
+| Delegation grant (original 3 scoped context rules, rules #6/7/8) | `bc1ff30348cb2ba153e0426051d36e99658f7504511f4df137f989a82b6bc76d`, `620f1ad6520c1bfa7d39e1b1233dd5231ade53b624094260eb6f6eac5bcc982f`, `1b2a4aa3ac493ffc24662a86e42b90c7a8da463fbaac6325a9995c6f573b02fd` | Routing on guarded-borrow, routing on the pool, the capped `SpendingLimitPolicy` on the collateral token. |
 | Holder's own direct borrow, real browser + passkey (0.5 ETH / 100 USDC) | `d7b8b528b0c289ec9397ce33a15653794c0f3b4ffa29e1b1932b8f81e7c5bdc3` | Through `BorrowPanel`, after fixing its `Error(WasmVm, InvalidAction)` argument-encoding bug. |
-| Private oracle price refresh (ETH/BTC/USDC) | `091ee40d9c881e0ce47547cc4da2b4f611e150c05420d06168a72e30b2c8fe98` | The private pool's own oracle, separate from the price guard's Reflector/RedStone check — went ~27h stale across a day boundary and was refreshed; Blend's pool rejects borrows on a stale internal price (`PoolError::InvalidPrice = 1210`), independent of whether the price guard itself passes. |
-| Agent-autopilot tick 1 (headless, unattended, 0.03 ETH / 1 USDC) | `255dc96c4466397249ee9b2c44f608f7a8df303435a025610fd3c16b0e7b0b1a` | From `scripts/agent-autopilot.mjs`. |
-| Agent-autopilot tick 2 (headless, unattended, 0.03 ETH / 1 USDC) | `d53377fd29cd4569518ee67408c0754d0b8f65b50579853f5f836f0bd6576371` | Tick 3 was then correctly refused — `Error(Auth, InvalidAction)` — once the cap was exhausted; no hash exists for a refusal, by design (see `README.md`). |
+| Private oracle price refresh (ETH/BTC/USDC) | `091ee40d9c881e0ce47547cc4da2b4f611e150c05420d06168a72e30b2c8fe98` | The private pool's own oracle, separate from the price guard's Reflector/RedStone check — went ~27h stale across a day boundary; Blend's pool rejects borrows on a stale internal price (`PoolError::InvalidPrice = 1210`), independent of the price guard. |
+| Agent-autopilot ticks (headless, unattended, 0.03 ETH / 1 USDC each) | `255dc96c4466397249ee9b2c44f608f7a8df303435a025610fd3c16b0e7b0b1a`, `d53377fd29cd4569518ee67408c0754d0b8f65b50579853f5f836f0bd6576371` | From `scripts/agent-autopilot.mjs`. A third tick was then correctly refused once the cap was exhausted — no hash, by design. |
+| MCP `agent_borrow` tool, over the real MCP protocol | `bd3b313984c6d7b1da1e5c98f1f0cf6e0df7b6849f414bf58303c00696dc3c35` | Confirmed via a hand-rolled JSON-RPC stdio test harness, not just a successful server boot. |
+| Mock BTC minted to the test wallet | `8df50d5d7cffaf282cc0f85360b8ec1902056f669c11a25991ac6d135e72eeb7` | Second collateral asset turned out to already be wired end-to-end (`BorrowPanel`'s toggle, `check(Btc)`, the pool's BTC reserve) — only the wallet had never held any. |
+| Real BTC borrow, real browser + passkey (0.5 BTC / 100 USDC) | `5cd30abe2c11fc8c10a0ba23e3574e9d0c306da417406b040796ad48d84f8b5d` | Confirms the second collateral asset works live, same bar as ETH. |
+| Holder's own repay + withdraw, real browser + passkey | `07bb0a5ad0dbdc0a41f76f70bedd1fcc28ed15871ad96f4322aeab82951a2aa8`, `63bd74e8ca6c750fc8ab05e2fc03a1fa62d952b94ed4f6c70dee81a3dfc03281` | `RepayPanel`'s bundled `pool.submit()` call — repay and withdraw-collateral in one atomic transaction. |
+| Fresh 4-rule agent delegation grant (rules #9/10/11/12) | `a9fe95928bc321a7828b8307543898b7bef4e993d9aff2c02715ded9de427f97` | Adds the repay cap (`agent-usdc-cap`) alongside the original three — the agent can now draw a credit line down *and* pay it back, each capped separately. |
+| Agent-delegated repay, within cap (20 USDC) | `66cd02c6015ab61886b487db62e42924ca06e5567acea346827c40576f124255` | Headless, no passkey, via `scripts/agent-repay.mjs`. A follow-up 40 USDC attempt (60 cumulative against the 50 USDC cap) was correctly refused — `Error(Auth, InvalidAction)`, no hash, by design. |
+| Agent-delegated withdraw-only (no repay, 0.02 BTC) | `2767069c6081307ed05ff279412b17d258445a5183b0a47dafc344b7f70ce782` | Confirms the single-auth-context path (no USDC transfer, so no second context rule needed) — matches the real invocation tree found by simulating the call directly beforehand. |
+| MCP `agent_repay` tool, over the real MCP protocol | `9b21418fd6cb5638d9718dd5ebcf8b2c709001c98f5a887f857183f2e634835b` | Same hand-rolled JSON-RPC test harness as `agent_borrow`'s. |
+| `pq-signer-proof` contract upload + deploy | `dbbe00252bbefc95574fe9932c342dcb57917af9f02f4cae591896d13489174a`, `c44949fa10b849022059cbe2ce259deaea458b3abd965b7872a473394131e693` | Standalone proof that Stellar's new ML-DSA (post-quantum) host function genuinely works on testnet — deployed at `CCPBT4SB3SN73FITHUVMG5A46SNG62TJ2454FIW4Z7HZ5HRPRPPD6K7J`, not wired into the smart account itself. |
+| Real ML-DSA-44 signature verified on-chain | `03a3b08114d1dc199135dbcd9b63ef833acfd0a13ffc3016b561f882679f5e62` | A genuine keypair/signature from `@noble/post-quantum`, not fabricated. A tampered copy was correctly refused at simulation — no hash, same pattern as everywhere else. |
+| `pq-protected` contract upload + deploy | `7058a54fbc1c2db68353bd544f5058a7301f77e89c4f8bdbad5fffb3d6673cb2`, `cf9048cae418aaf5eb5a2b4b48f1c6338c63e8d976cd102e368a04f385f6b97b` | Separate, deliberately trivial helper contract (`require_auth()` only) — deployed at `CC5FFNPEZXJLR2XCKM6W3ZVIC7CGV5WHLXSBKTAN6K5IHOIIEIORTMWJ`. Split out of `pq-account`'s own crate after `stellar contract build` showed both contracts' functions bundled into one wasm. |
+| `pq-account` contract deploy (final, with a recoverable keypair) | `c696fd52eddc873ccb0b3b90df5cd873ac715a5f9058ef6cacea134042473338` | Real `CustomAccountInterface` smart account, ML-DSA-44-only authorization — deployed at `CCO4JCJZOCR7GM23BQMMBHTUIVJKN22OLW35ZZAOQQ7HCZQW3W6YHOBA`. A first deploy (`b474e10915feb1f06bd10df0d18a02b9771192d92b7e6e757b6f7c2c312682d7`, `5b5493399291b25087a85e1d9bbe1eb41d71403d9681b40f317bdd9506da9178`, address `CCSE2HUVGO5WXSGVB7XCV7AE44QPQRQGMQXHOFEF4HOF2MO4HNHDJCJF`) was abandoned — its public key came from an unsaved `randomBytes()` seed, so the matching secret key was unrecoverable. Harmless (testnet, unfunded, unused), left orphaned rather than cleaned up. |
+| `pq-account` authorizing `pq-protected.protected()` — valid signature | `f115f8203dd760584642a6435bcaa143c20e92fc3414b6be4e5c66f6de9560d4` | Proves the signing pipeline itself (`@stellar/stellar-sdk`'s generic `authorizeEntry()` with a custom ML-DSA signer callback) before risking it against the real borrow flow. A deliberately tampered signature was correctly refused at simulation — `Error(Auth, InvalidAction)`, no hash. |
+| `pq-account` authorizing a real `guarded_borrow` call | `336b085ec637fb141a9074385874d1396400f9143da8d8e8d775d00067f36b52` | The real ask: real price-guard check, real Blend collateral supply, real borrow — authorized by nothing but the ML-DSA signature. Confirmed afterward via `/api/positions`: 0.5 ETH posted as collateral, ~50 USDC borrowed. |
+| Mock ETH minted to `pq-account` | `86c281714b89792c43993be671e9d90c357fec9e1a44d52e74240b408a124c50` | Funding for the `guarded_borrow` call above, same pattern as every other test wallet's mock-token funding. |
 
 ## Full chronological list, `GADVAZMUQSVS4YB3H6VG3WP5VXXCFGZLVBSPSI5NVYZSGEHNEBP2KTBC`
 
@@ -77,6 +88,30 @@ d7b8b528b0c289ec9397ce33a15653794c0f3b4ffa29e1b1932b8f81e7c5bdc3  2026-12-14T18:
 df5dbf94728eea32098c6245b614236f78b7f71bf1729c0469183912b3eb5440  2026-12-15T16:21:53Z
 255dc96c4466397249ee9b2c44f608f7a8df303435a025610fd3c16b0e7b0b1a  2026-12-15T16:22:28Z
 d53377fd29cd4569518ee67408c0754d0b8f65b50579853f5f836f0bd6576371  2026-12-15T16:22:43Z
+bd3b313984c6d7b1da1e5c98f1f0cf6e0df7b6849f414bf58303c00696dc3c35  2026-12-15T16:49:18Z
+8df50d5d7cffaf282cc0f85360b8ec1902056f669c11a25991ac6d135e72eeb7  2026-12-15T17:01:43Z
+5cd30abe2c11fc8c10a0ba23e3574e9d0c306da417406b040796ad48d84f8b5d  2026-12-15T17:20:18Z
+07bb0a5ad0dbdc0a41f76f70bedd1fcc28ed15871ad96f4322aeab82951a2aa8  2026-12-15T17:37:53Z
+63bd74e8ca6c750fc8ab05e2fc03a1fa62d952b94ed4f6c70dee81a3dfc03281  2026-12-15T17:43:58Z
+34802428e0b4b68162534ebae320e1688703ef468c699eaf7c5e93f26f82eeeb  2026-12-15T17:48:53Z
+c1115f6458d256218d1022866ca7586753710b7f09c1ccadf2da6a2e064baa8f  2026-12-15T17:55:28Z
+aec48d9c901d1791bb308b57a2ea9be2c2cc4809904d0ef6dfd7454b0b7013aa  2026-12-16T07:55:59Z
+8a7a208f40f557615c01b1d328c6d6c3cd85e4f0c4e9cfb00ca57cc3d639a60c  2026-12-16T07:56:34Z
+6c454c2b3eb3025b5841e4112a4c4e688bc25c8fd430653252e32fe20cf5d16f  2026-12-16T07:56:59Z
+a9fe95928bc321a7828b8307543898b7bef4e993d9aff2c02715ded9de427f97  2026-12-16T07:57:24Z
+66cd02c6015ab61886b487db62e42924ca06e5567acea346827c40576f124255  2026-12-16T07:59:49Z
+2767069c6081307ed05ff279412b17d258445a5183b0a47dafc344b7f70ce782  2026-12-16T08:00:29Z
+9b21418fd6cb5638d9718dd5ebcf8b2c709001c98f5a887f857183f2e634835b  2026-12-16T08:01:19Z
+dbbe00252bbefc95574fe9932c342dcb57917af9f02f4cae591896d13489174a  2026-12-16T08:31:54Z
+c44949fa10b849022059cbe2ce259deaea458b3abd965b7872a473394131e693  2026-12-16T08:32:04Z
+03a3b08114d1dc199135dbcd9b63ef833acfd0a13ffc3016b561f882679f5e62  2026-12-16T08:33:14Z
+7058a54fbc1c2db68353bd544f5058a7301f77e89c4f8bdbad5fffb3d6673cb2  2026-12-16T09:19:44Z
+cf9048cae418aaf5eb5a2b4b48f1c6338c63e8d976cd102e368a04f385f6b97b  2026-12-16T09:19:54Z
+b474e10915feb1f06bd10df0d18a02b9771192d92b7e6e757b6f7c2c312682d7  2026-12-16T09:21:04Z
+5b5493399291b25087a85e1d9bbe1eb41d71403d9681b40f317bdd9506da9178  2026-12-16T09:21:19Z
+c696fd52eddc873ccb0b3b90df5cd873ac715a5f9058ef6cacea134042473338  2026-12-16T09:24:44Z
+f115f8203dd760584642a6435bcaa143c20e92fc3414b6be4e5c66f6de9560d4  2026-12-16T09:27:39Z
+336b085ec637fb141a9074385874d1396400f9143da8d8e8d775d00067f36b52  2026-12-16T09:29:49Z
 ```
 
 ## Full chronological list, `GAXGGOGYOKXY4I4GLDJYUCN4T4SCFODJZEYL4JEMWVC6XK42GAE57AT5`
@@ -85,7 +120,7 @@ The private Blend instance's deployment and configuration sequence
 (Comet pool, Backstop, Pool Factory, Emitter, oracle, the demo pool
 and its reserves — see `docs/ROADMAP.md` Phase 3 for the full deploy
 order and why each piece was needed), plus the oracle price refresh
-called out above:
+and the threshold-tightening calls behind the live oracle-attack demo:
 
 ```
 5ea0e3cdd82f3121f820cdc4e44579b7599e165e737ca995aa0afa74cf70a0b1  2026-12-14T12:53:38Z
@@ -132,14 +167,21 @@ be94d7f7eb937603400f3d0af2558185e45ce163cf3c2f4ea6b7530d336b69bc  2026-12-14T13:
 4e7a4e0c22d6c03bc34b265d3cce7fbd0009bb0f6c3a8dd9791717f553543b13  2026-12-14T13:25:33Z
 4af9bf7bae6d33f59a068de7de1f21b9e66c52455165cd6ba28c49c6048c9992  2026-12-14T13:26:18Z
 091ee40d9c881e0ce47547cc4da2b4f611e150c05420d06168a72e30b2c8fe98  2026-12-15T16:20:03Z
+5735be564862bb2df87a5081f2fa0c782b82e32dd93a84613b49e38084a07048  2026-12-15T16:38:23Z
+599b69dcb5bd32ad8077651ad062b9a0f82f1cc0556064e3fd901146c0d3e89e  2026-12-15T16:40:53Z
+c5d7647b30175c85c9b4296693c890922bb449262e1968c36181187ae8f1fdd1  2026-12-15T16:41:03Z
+fd1b9e494ccd663bed44a873e9e275e3b3c2b2d0f4394879a2e93682dcf74d60  2026-12-15T16:41:18Z
+1d61ad0b52992e038b0a68297ff4203f4285a789a15304ed6236db01f228f72f  2026-12-15T16:41:28Z
+86c281714b89792c43993be671e9d90c357fec9e1a44d52e74240b408a124c50  2026-12-16T09:28:49Z
 ```
 
 ## What's deliberately not here
 
 Reads (price-guard `check()` calls, Blend `get_positions`/reserve
-reads, oracle `lastprice` reads, the two genuine guard refusals
-discussed in `README.md`) never reach Horizon at all — Soroban
-read-only simulations and rejected-at-simulation calls are never
-broadcast, so there is no tx hash to list for them. That absence is
-itself the evidence: a refusal that never got submitted is a stronger
-proof of the guard working than a hash would be.
+reads, oracle `lastprice` reads, the genuine and simulated guard
+refusals discussed in `README.md`) never reach Horizon at all —
+Soroban read-only simulations and rejected-at-simulation calls are
+never broadcast, so there is no tx hash to list for them. That
+absence is itself the evidence: a refusal that never got submitted is
+a stronger proof of the guard — or the agent's cap — working than a
+hash would be.
