@@ -337,6 +337,11 @@ enforces rather than one it merely displays.
   actually leaves the account under the agent's control. The repay cap
   does apply to the actual repaid amount, since repaying is itself an
   outgoing USDC transfer.
+- **Agent-delegated borrowing only supports ETH collateral**
+  (`attemptAgentBorrow` in `scripts/lib/agent-borrow-core.mjs`
+  hardcodes `collateral: Eth`), unlike the holder's own `BorrowPanel`
+  and the agent's own repay/withdraw path, both of which support ETH
+  and BTC. Not wired up, not a hidden guard refusing it.
 
 ## A real post-quantum smart account, authorizing a real guarded borrow
 
@@ -409,3 +414,7 @@ responsibly take on, said honestly rather than implied otherwise.
 
 Stellar Hacks: Full Orbit, DoraHacks. No required theme/tech.
 Submissions open 2026-12-14, deadline 2026-12-29. Solo entry.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).

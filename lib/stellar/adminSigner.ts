@@ -12,6 +12,19 @@ import { TESTNET } from "@/lib/config";
  * live, not assumed). This builds, simulates, signs and submits
  * directly via `@stellar/stellar-sdk`, the same way `lib/relayer.ts`
  * already does for the relayer's own key.
+ *
+ * Every call shares one account (`beacon-blend-admin`) and its one
+ * sequence number, fetched fresh per call with no coordination — two
+ * concurrent calls (the faucet's own ETH/BTC mints, or two visitors
+ * clicking "simulate an oracle attack" at once) would both read the
+ * same sequence number and race, one of them failing with
+ * `tx_bad_seq`. A real bug, caught by code review rather than hit
+ * live. Fixed with a simple in-process queue serializing every call
+ * through this one function — the same single-funded-account
+ * limitation `lib/relayer.ts` already states plainly for the relayer
+ * (fine at hackathon-demo traffic within one warm server instance;
+ * not a guarantee across genuinely concurrent serverless instances,
+ * which would need a real distributed lock).
  */
 
 function getAdminKeypair(): Keypair {
@@ -32,7 +45,18 @@ const server = new rpc.Server(TESTNET.rpcUrl);
  * principal, so a tx-envelope signature is all `require_auth()`
  * inside the call needs — no separate Soroban auth entry to build).
  */
-export async function invokeAsAdmin(
+let adminQueue: Promise<unknown> = Promise.resolve();
+
+export function invokeAsAdmin(contractId: string, method: string, args: xdr.ScVal[]): Promise<string> {
+  const run = adminQueue.then(() => invokeAsAdminNow(contractId, method, args));
+  // Swallow the error here so one failed call doesn't permanently
+  // wedge the queue for every call after it — the real error still
+  // reaches this call's own caller via `run`, unaffected.
+  adminQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function invokeAsAdminNow(
   contractId: string,
   method: string,
   args: xdr.ScVal[]

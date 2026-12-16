@@ -56,10 +56,12 @@ export async function fundTestCollateral(address: string): Promise<FaucetResult>
   }
 
   try {
-    const [ethTx, btcTx] = await Promise.all([
-      mint(eth, address, FAUCET_ETH_RAW),
-      mint(btc, address, FAUCET_BTC_RAW),
-    ]);
+    // Sequential, not Promise.all: both mints sign with the same
+    // admin account, and `invokeAsAdmin` now serializes concurrent
+    // calls internally — but staying sequential here keeps that
+    // safety obvious without needing to know that detail.
+    const ethTx = await mint(eth, address, FAUCET_ETH_RAW);
+    const btcTx = await mint(btc, address, FAUCET_BTC_RAW);
     return { success: true, ethTx, btcTx };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : String(err) };

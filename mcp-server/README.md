@@ -7,11 +7,11 @@ repay as a delegated agent, all for real, on Stellar testnet.
 
 ## Run it
 
-Requires `pnpm dev` already running in the repo root — the read tools
-and `agent_borrow`/`agent_repay`'s submissions all go through this
-app's own local API (`http://localhost:3000` by default; override with
-`BEACON_APP_URL`), the same way `scripts/agent-borrow.mjs` already
-does.
+Requires `pnpm dev` already running in the repo root (or a deployed
+instance) — the read tools and `agent_borrow`/`agent_repay`'s
+submissions all go through this app's own API (`http://localhost:3000`
+by default; override with `BEACON_APP_URL` to point at a deployed
+instance instead).
 
 ```bash
 node mcp-server/index.mjs

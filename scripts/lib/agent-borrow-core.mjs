@@ -26,7 +26,13 @@ export const PRIVATE_BLEND_POOL = "CDA7QIX3KL3QRGUPOCBKXBDVL7JLGYVYKM4XLOQEG6FXA
 export const MOCK_USDC = "CDGRPC3GEAUDI4HXKFFDZEVDBJNY6MPAYZKC5FIJJCQ545AAL5F2KDAV";
 export const MOCK_ETH = "CBTFCKTJG7IU7YFXD7OY6WJNH7MQZC6EOPXZZCRCTWORSHEFW65HNC3D";
 export const MOCK_BTC = "CBGIELR6D23HEGZQVFZBTOS6DPI4GILTKK75523AKJT32X4CJZHFTIHE";
-export const RELAYER_URL = "http://localhost:3000/api/relayer";
+// Overridable via BEACON_APP_URL so this works against a deployed
+// instance, not just a local `pnpm dev` — the MCP server's own
+// read-only tools already honored this env var, while this, the
+// write path, silently didn't (a real bug: setting BEACON_APP_URL
+// for the MCP server made the read tools hit the deployed site while
+// agent_borrow/agent_repay still tried localhost and failed there).
+export const RELAYER_URL = `${process.env.BEACON_APP_URL ?? "http://localhost:3000"}/api/relayer`;
 
 // Confirmed from Blend's real pool source (blend-capital/blend-contracts-v2,
 // pool/src/pool/actions.rs's RequestType enum), not guessed.
