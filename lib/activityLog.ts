@@ -18,10 +18,22 @@ export type ActivityEntry = {
   success: boolean;
   detail?: string;
   timestamp: number;
+  /** Captured live, at the moment of a borrow — the only honest way
+   * to answer "what did the guard show at the time" without a
+   * contract redeploy to add an event (the guard's own check() is a
+   * pure read, never persisted on-chain) or an app database (this
+   * project deliberately has none — see this file's own top comment).
+   * Not present for non-borrow entries (grants, revokes). */
+  borrow?: {
+    asset: "eth" | "btc";
+    collateralAmount: string;
+    borrowAmount: string;
+    guard: { passed: boolean; spreadBps: number; reason: string };
+  };
 };
 
 const EVENT_NAME = "beacon:activity";
-const MAX_ENTRIES = 20;
+const MAX_ENTRIES = 100;
 
 function storageKey(contractId: string) {
   return `beacon:activity:${contractId}`;

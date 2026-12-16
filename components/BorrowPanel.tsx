@@ -30,18 +30,31 @@ export function BorrowPanel() {
   const { contractId } = useWallet();
   const { showResult } = useTransactionResult();
   const [asset, setAsset] = useState<SupportedAsset>("eth");
-  const [guardPassed, setGuardPassed] = useState(false);
+  const [guardResult, setGuardResult] = useState<GuardResponse | null>(null);
   const [collateralAmount, setCollateralAmount] = useState("1");
   const [borrowAmount, setBorrowAmount] = useState("100");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const guardPassed = Boolean(guardResult?.passed);
 
   function handleGuardResult(data: GuardResponse | null) {
-    setGuardPassed(Boolean(data?.passed));
+    setGuardResult(data);
   }
 
   async function handleBorrow() {
     if (!contractId) return;
     setIsSubmitting(true);
+    const borrowSnapshot = guardResult
+      ? {
+          asset,
+          collateralAmount,
+          borrowAmount,
+          guard: {
+            passed: guardResult.passed,
+            spreadBps: guardResult.spreadBps,
+            reason: guardResult.reason,
+          },
+        }
+      : undefined;
     try {
       const kit = getSmartAccountKit();
       // `kit.execute()` forwards these as opaque `Val`s (the smart
@@ -68,6 +81,7 @@ export function BorrowPanel() {
           nativeToScVal(toRawAmount(borrowAmount), { type: "i128" }),
         ]
       );
+
       if (txResult.success) {
         showResult({
           success: true,
@@ -79,6 +93,7 @@ export function BorrowPanel() {
           label: `Borrowed ${borrowAmount} USDC against ${collateralAmount} ${asset.toUpperCase()}`,
           hash: txResult.hash,
           success: true,
+          borrow: borrowSnapshot,
         });
       } else {
         const message = txResult.error?.message ?? "Transaction failed";
@@ -87,6 +102,7 @@ export function BorrowPanel() {
           label: `Borrow attempt (${asset.toUpperCase()})`,
           success: false,
           detail: message,
+          borrow: borrowSnapshot,
         });
       }
     } catch (err) {
@@ -96,6 +112,7 @@ export function BorrowPanel() {
         label: `Borrow attempt (${asset.toUpperCase()})`,
         success: false,
         detail: message,
+        borrow: borrowSnapshot,
       });
     } finally {
       setIsSubmitting(false);
@@ -112,7 +129,7 @@ export function BorrowPanel() {
             className="uppercase tracking-wide"
             onClick={() => {
               setAsset(a);
-              setGuardPassed(false);
+              setGuardResult(null);
             }}
           >
             {a}

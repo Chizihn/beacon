@@ -19,6 +19,8 @@ function truncate(address: string) {
 
 const NAV_LINKS = [
   { href: "/app", label: "Borrow" },
+  { href: "/app/repay", label: "Repay" },
+  { href: "/history", label: "History" },
   { href: "/transparency", label: "Transparency" },
 ] as const;
 

@@ -112,6 +112,11 @@ See `AGENTS.md` for the same steps plus the full env var list.
   permission on the pool, and a capped `SpendingLimitPolicy` on the
   collateral token specifically) rather than one broad rule, so the
   agent's authority never exceeds exactly what it needs.
+- Borrow history (`/history`) — a per-browser log, not a database
+  (this project deliberately has none). Each borrow's guard verdict is
+  captured live at the moment of the action, since the guard's own
+  `check()` is a pure read never recorded on-chain; every row still
+  links to its real transaction as the actual record.
 
 ## Verifiable on-chain evidence
 
@@ -274,45 +279,53 @@ node mcp-server/index.mjs                       # requires `pnpm dev` running
 claude mcp add beacon -- node $(pwd)/mcp-server/index.mjs   # or wire it into Claude Code
 ```
 
-Three tools: `check_price_guard` and `get_position` are plain reads
-(no secrets). `agent_borrow` signs and submits a real transaction
-headlessly with the agent's own Ed25519 key — but grants the calling
-agent no authority of its own. The holder must have already delegated
-a context rule to that exact agent key, and an on-chain
-`SpendingLimitPolicy` — not the tool, not the agent's own behavior —
-is what enforces the cap. Verified live over the real MCP protocol (a
-hand-rolled JSON-RPC stdio test, not just a successful boot): a
-within-cap call succeeded for real
-(tx `bd3b313984c6d7b1da1e5c98f1f0cf6e0df7b6849f414bf58303c00696dc3c35`),
-and an over-cap call was correctly refused with the same
+Four tools: `check_price_guard` and `get_position` are plain reads (no
+secrets). `agent_borrow` and `agent_repay` sign and submit real
+transactions headlessly with the agent's own Ed25519 key — but grant
+the calling agent no authority of its own. The holder must have
+already delegated the matching context rules to that exact agent key,
+and an on-chain `SpendingLimitPolicy` per direction — not the tool,
+not the agent's own behavior — is what enforces each cap: `agent_borrow`
+can draw a credit line down, `agent_repay` can pay it back (and pull
+collateral back out), each bounded separately. Verified live over the
+real MCP protocol (a hand-rolled JSON-RPC stdio test, not just a
+successful boot): within-cap calls succeeded for real on both tools
+(`bd3b313984c6d7b1da1e5c98f1f0cf6e0df7b6849f414bf58303c00696dc3c35`,
+`9b21418fd6cb5638d9718dd5ebcf8b2c709001c98f5a887f857183f2e634835b`),
+and over-cap calls were correctly refused with the same
 `Error(Auth, InvalidAction)` every other over-cap attempt in this
 project has hit. See `mcp-server/README.md` for the full tool list.
 
 This is the actual point of agent delegation, not a convenience for a
 human who could just click Borrow: letting something *other than* a
-human — any AI agent, not a custom script this project wrote — act,
-under a ceiling the contract enforces rather than one it merely
-displays.
+human — any AI agent, not a custom script this project wrote — draw
+down and pay back a credit line, each under a ceiling the contract
+enforces rather than one it merely displays.
 
 ## Known limitations
 
-- **Three passkey prompts to grant a delegation**, not one. Each of
-  the three context rules is its own distinct on-chain authorization
+- **Four passkey prompts to grant a delegation**, not one — a fourth
+  joined once the agent could also repay (symmetric to the borrow
+  cap). Each context rule is its own distinct on-chain authorization
   and needs its own signature — bundling them into one transaction
   wouldn't reduce that. A single `Default`-type rule *could* collapse
-  the two non-capped rules into one prompt, but it would also widen
-  the agent's authority to call *any* contract through the account,
-  not just the two it needs (there's no "these two specific
-  contracts" rule type) — kept at three prompts deliberately, since
-  the project's whole premise is narrow, visible, enforced trust, not
-  convenience.
+  the non-capped routing rules into fewer prompts, but it would also
+  widen the agent's authority to call *any* contract through the
+  account, not just the ones it needs (there's no "these specific
+  contracts" rule type) — kept granular deliberately, since the
+  project's whole premise is narrow, visible, enforced trust, not
+  convenience. A step indicator now shows which of the four prompts
+  is in flight, at least, so the holder isn't guessing how much
+  further a prompt-after-prompt sequence goes.
 - **Single relayer key, no channel-account parallelism** — concurrent
   requests can collide on sequence numbers. Fine at demo traffic, not
   production-ready.
-- **Agent delegation's cap applies to the collateral leg, not the
-  borrowed amount** — Soroban's auth model only lets a signature cap
-  *outgoing* transfers, and supplying collateral is the leg that
-  actually leaves the account under the agent's control.
+- **Agent delegation's borrow cap applies to the collateral leg, not
+  the borrowed amount** — Soroban's auth model only lets a signature
+  cap *outgoing* transfers, and supplying collateral is the leg that
+  actually leaves the account under the agent's control. The repay cap
+  does apply to the actual repaid amount, since repaying is itself an
+  outgoing USDC transfer.
 
 ## Hackathon details
 

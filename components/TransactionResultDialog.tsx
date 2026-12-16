@@ -53,15 +53,15 @@ export function TransactionResultProvider({ children }: { children: React.ReactN
     <TransactionResultContext.Provider value={{ showResult }}>
       {children}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+            <DialogTitle className="flex items-start gap-2">
               {result?.success ? (
-                <CheckCircle2Icon className="size-5 text-guard-pass" />
+                <CheckCircle2Icon className="size-5 shrink-0 text-guard-pass" />
               ) : (
-                <XCircleIcon className="size-5 text-guard-fail" />
+                <XCircleIcon className="size-5 shrink-0 text-guard-fail" />
               )}
-              {result?.title}
+              <span className="min-w-0 flex-1 break-words">{result?.title}</span>
             </DialogTitle>
             {result?.description && (
               <DialogDescription>{result.description}</DialogDescription>
@@ -69,11 +69,16 @@ export function TransactionResultProvider({ children }: { children: React.ReactN
           </DialogHeader>
 
           {result?.hash && (
-            <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/40 p-3">
+            <div className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-muted/40 p-3">
               <span className="text-xs text-muted-foreground">Transaction hash</span>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 truncate font-data text-xs">{result.hash}</code>
-                <Button variant="ghost" size="icon-sm" onClick={handleCopyHash}>
+              <div className="flex min-w-0 items-center gap-2">
+                <code className="min-w-0 flex-1 truncate font-data text-xs">{result.hash}</code>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="shrink-0"
+                  onClick={handleCopyHash}
+                >
                   <CopyIcon className="size-3.5" />
                   <span className="sr-only">Copy transaction hash</span>
                 </Button>
@@ -82,7 +87,7 @@ export function TransactionResultProvider({ children }: { children: React.ReactN
             </div>
           )}
 
-          <DialogFooter className="gap-2 sm:justify-between">
+          <DialogFooter className="flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-between">
             {result?.hash && (
               <Button
                 variant="outline"

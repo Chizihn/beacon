@@ -23,7 +23,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
-import { attemptAgentBorrow } from "../scripts/lib/agent-borrow-core.mjs";
+import { attemptAgentBorrow, attemptAgentRepay } from "../scripts/lib/agent-borrow-core.mjs";
 
 const APP_URL = process.env.BEACON_APP_URL ?? "http://localhost:3000";
 
@@ -89,6 +89,28 @@ serveStdio(() => {
     },
     async (args) => {
       const result = await attemptAgentBorrow(args);
+      return textResult(result);
+    }
+  );
+
+  server.registerTool(
+    "agent_repay",
+    {
+      title: "Repay debt and/or withdraw collateral, as a delegated agent",
+      description:
+        "Signs and submits a real repay and/or withdraw-collateral transaction on the private Blend pool, headlessly, using the agent's own Ed25519 key. The symmetric counterpart to agent_borrow: the agent can draw a credit line down and also pay it back, each bounded by its own on-chain SpendingLimitPolicy, not by this tool or the agent's own behavior. Needs a fourth context rule beyond the three agent_borrow uses (a USDC-scoped cap) — granted the same way, via AgentDelegationPanel. A withdrawal that would leave the position undercollateralized is rejected on-chain before anything is broadcast, same as every other refusal in this project.",
+      inputSchema: z.object({
+        smartAccountAddress: z.string().describe("The holder's smart account address (C...)."),
+        agentSecret: z.string().describe("The agent's own Ed25519 secret key (S...)."),
+        poolRuleId: z.number().int().describe("Context rule ID authorizing the pool call (same one agent_borrow uses)."),
+        usdcRuleId: z.number().int().describe("Context rule ID carrying the repay SpendingLimitPolicy cap."),
+        repayAmountUsdc: z.string().optional().describe("Decimal amount of mock USDC to repay, e.g. \"10\". Omit or \"0\" to skip."),
+        withdrawAmountCollateral: z.string().optional().describe("Decimal amount of collateral to withdraw, e.g. \"0.05\". Omit or \"0\" to skip."),
+        collateralAsset: z.enum(["eth", "btc"]).optional().describe("Which collateral asset to withdraw, if withdrawing. Defaults to eth."),
+      }),
+    },
+    async (args) => {
+      const result = await attemptAgentRepay(args);
       return textResult(result);
     }
   );

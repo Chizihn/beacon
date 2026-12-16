@@ -19,11 +19,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## Beacon — setup and run
 
 Stellar testnet. Hackathon submission (Stellar Hacks: Full Orbit,
-deadline 2026-12-29) — all seven roadmap phases done; one remaining
-gap is noted in `docs/ROADMAP.md` (the holder's own direct borrow via
-`BorrowPanel` hasn't been click-tested through a real browser passkey
-yet — the agent-delegated path has, and the same underlying
-build/sign/submit pipeline is independently proven elsewhere). See
+deadline 2026-12-29) — all seven roadmap phases done and verified
+live, plus post-MVP additions (an MCP server, repay/withdraw for both
+the holder and the agent, a live oracle-attack demo). See
 `README.md` for the pitch and real on-chain evidence, and
 `docs/` (gitignored, local planning only) for the full plan and the
 research behind each decision.
@@ -41,6 +39,35 @@ research behind each decision.
 3. `pnpm dev`, then open http://localhost:3000 — this is the one
    command that starts the whole demo.
 
+**Before demoing, refresh the private pool's oracle.** It has no
+self-updating source (unlike Reflector/RedStone), so it goes stale
+with pure elapsed time — it already did once this session, ~27 hours
+in, and Blend's own pool rejects any borrow on a stale internal price
+(`PoolError::InvalidPrice = 1210`), independent of whether the price
+guard itself passes. Check first:
+
+```
+stellar contract invoke --id CDK77CBSZ4DHNW52XUVDRH5RC5S4AVH2WP7O3ZCTO5QAQVOBL37HTLEX \
+  --source-account beacon-dev-deployer --network testnet --send=no \
+  -- last_timestamp
+```
+
+Compare against the current time; if it's more than a few hours old,
+push a fresh one (admin is `beacon-blend-admin`, not the relayer's own
+key — confirmed live, not assumed, after `beacon-dev-deployer` was
+refused with "Missing signing key" for this exact call):
+
+```
+stellar contract invoke --id CDK77CBSZ4DHNW52XUVDRH5RC5S4AVH2WP7O3ZCTO5QAQVOBL37HTLEX \
+  --source-account beacon-blend-admin --network testnet \
+  -- set_price --prices '["14500000000","468000000000","10000000"]' --timestamp $(date +%s)
+```
+
+Prices are ETH/BTC/USDC in that order (`assets()`'s real, confirmed
+order), at 7 decimals (`decimals()`'s real, confirmed value) —
+roughly $1450, $46800, $1.00. Exact numbers don't matter for the
+demo; freshness does.
+
 Every contract address and network endpoint (testnet and mainnet
 both — the transparency page reads mainnet while everything else
 runs on testnet) lives in `lib/config.ts`, not env vars — they're
@@ -54,10 +81,12 @@ unaudited integration software, said here plainly); the fee-sponsored
 relayer; the on-chain price guard (Reflector + RedStone spread and
 staleness check, including one genuine, unstaged refusal — see
 `README.md`); the guarded-borrow contract against a private Blend
-pool instance; and agent delegation (three scoped context rules, a
-real OpenZeppelin `SpendingLimitPolicy` cap, a headless Ed25519 agent
-successfully borrowing within its cap and correctly blocked above
-it).
+pool instance; repay and collateral withdrawal (`RepayPanel`, its own
+route at `/app/repay`); and agent delegation (four scoped context
+rules, real OpenZeppelin `SpendingLimitPolicy` caps on both the
+borrow side and the repay side, a headless Ed25519 agent successfully
+borrowing and repaying within its caps and correctly blocked above
+either).
 
 Scripts:
 
@@ -66,6 +95,10 @@ Scripts:
   grant itself is holder-side and needs a real passkey through the
   browser; this script is how the delegated side gets tested without
   one).
+- `scripts/agent-repay.mjs <smartAccountAddress> <agentSecret> <poolRuleId> <usdcRuleId> [repayUsdc] [withdrawCollateral] [collateralAsset=eth]`
+  — the symmetric counterpart: headless agent-side repay and/or
+  collateral withdrawal. Needs the fourth context rule (the USDC
+  repay cap) granted alongside the other three.
 - `scripts/agent-autopilot.mjs <smartAccountAddress> <agentSecret> <borrowRuleId> <poolRuleId> <tokenRuleId> [tickCollateralEth=0.05] [tickBorrowUsdc=5] [intervalSeconds=15] [maxTicks]`
   — the same borrow, looped on its own schedule, for watching the
   agent act with nobody running anything per attempt (the actual
@@ -76,9 +109,17 @@ Scripts:
   the numbers move on their own, with no manual refresh.
 
 MCP server (`mcp-server/`): exposes `check_price_guard`,
-`get_position`, and `agent_borrow` as real MCP tools, so an AI agent
-can call them directly instead of a developer running a script by
-hand. `node mcp-server/index.mjs` (needs `pnpm dev` already running),
-or `claude mcp add beacon -- node /absolute/path/to/mcp-server/index.mjs`
+`get_position`, `agent_borrow`, and `agent_repay` as real MCP tools,
+so an AI agent can call them directly instead of a developer running
+a script by hand. `node mcp-server/index.mjs` (needs `pnpm dev`
+already running), or
+`claude mcp add beacon -- node /absolute/path/to/mcp-server/index.mjs`
 to wire it into Claude Code. See `mcp-server/README.md` and
 `README.md`'s "An AI agent can use this directly" section.
+
+Dev-only preview page, not linked from the real product:
+`/dev/dialog-preview` — triggers `TransactionResultDialog` and
+`AgentDelegationPanel`'s step indicator with realistic sample data, no
+wallet or real transaction needed. Use it to check either one's
+layout directly after a UI change instead of running a transaction
+each time.
