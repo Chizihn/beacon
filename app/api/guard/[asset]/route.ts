@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ensureBlendOracleFresh } from "@/lib/stellar/blendOracle";
 import { Asset, checkGuard, type SupportedAsset } from "@/lib/stellar/priceGuardClient";
 
 /**
@@ -28,7 +29,10 @@ export async function GET(
   }
 
   try {
-    const result = await checkGuard(asset);
+    const [result] = await Promise.all([
+      checkGuard(asset),
+      ensureBlendOracleFresh().catch(() => undefined),
+    ]);
     return NextResponse.json(
       {
         passed: result.passed,

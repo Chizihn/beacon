@@ -61,6 +61,10 @@ cp .env.local.example .env.local
 #   stellar keys generate my-relayer --network testnet --fund
 #   stellar keys show my-relayer
 # Throwaway testnet account only. Never put a mainnet key here.
+#
+# Optional for relayer-only runs, required locally for `/faucet`,
+# `/api/demo/oracle-attack`, and automatic private-oracle refreshes:
+#   GUARD_ADMIN_SECRET=<beacon-blend-admin secret>
 pnpm dev
 ```
 
@@ -286,7 +290,7 @@ hand — it's exposed as a real MCP server (`mcp-server/`), so any
 MCP-compatible AI agent can call it directly:
 
 ```bash
-node mcp-server/index.mjs                       # requires `pnpm dev` running
+node mcp-server/index.mjs                       # requires `pnpm dev` running (or set BEACON_APP_URL)
 claude mcp add beacon -- node $(pwd)/mcp-server/index.mjs   # or wire it into Claude Code
 ```
 

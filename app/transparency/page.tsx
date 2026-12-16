@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { RwaTransparencyPanel } from "@/components/RwaTransparencyPanel";
+import { VerifiableProofPanel } from "@/components/VerifiableProofPanel";
 
 const TITLE = "Beacon — Transparency";
 const DESCRIPTION = "Live mainnet prices for Centrifuge's tokenized RWA funds, no wallet required.";
@@ -33,6 +34,7 @@ export default function TransparencyPage() {
           </p>
         </div>
         <RwaTransparencyPanel />
+        <VerifiableProofPanel />
       </main>
     </div>
   );

@@ -35,25 +35,40 @@ function serialize(result: GuardResult) {
   };
 }
 
-export async function POST() {
+// Serialize the whole before -> tighten -> during -> restore -> after
+// sequence in-process: `invokeAsAdmin` already serializes individual
+// transactions, but without a sequence-level lock two concurrent clicks
+// could interleave so one reads `before` while the other has tightened
+// the shared contract.
+let attackQueue: Promise<unknown> = Promise.resolve();
+
+async function runAttackSequence() {
+  const before = await checkGuard(Asset.Eth);
+
+  await updateGuardThresholds(ATTACK_MAX_SPREAD_BPS, ATTACK_MAX_STALENESS_SECS);
+  let during: GuardResult;
   try {
-    const before = await checkGuard(Asset.Eth);
+    during = await checkGuard(Asset.Eth);
+  } finally {
+    await updateGuardThresholds(REAL_MAX_SPREAD_BPS, REAL_MAX_STALENESS_SECS);
+  }
 
-    await updateGuardThresholds(ATTACK_MAX_SPREAD_BPS, ATTACK_MAX_STALENESS_SECS);
-    let during: GuardResult;
-    try {
-      during = await checkGuard(Asset.Eth);
-    } finally {
-      await updateGuardThresholds(REAL_MAX_SPREAD_BPS, REAL_MAX_STALENESS_SECS);
-    }
+  const after = await checkGuard(Asset.Eth);
 
-    const after = await checkGuard(Asset.Eth);
+  return {
+    before: serialize(before),
+    during: serialize(during),
+    after: serialize(after),
+  };
+}
 
-    return NextResponse.json({
-      before: serialize(before),
-      during: serialize(during),
-      after: serialize(after),
-    });
+export async function POST() {
+  const run = attackQueue.then(() => runAttackSequence());
+  attackQueue = run.catch(() => undefined);
+
+  try {
+    const body = await run;
+    return NextResponse.json(body);
   } catch (err) {
     return NextResponse.json(
       {

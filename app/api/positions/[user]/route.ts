@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { StrKey } from "@stellar/stellar-sdk";
 import { TESTNET } from "@/lib/config";
 import { getTokenBalance, getPoolPosition } from "@/lib/stellar/accountClient";
 
@@ -15,6 +16,12 @@ export async function GET(
   { params }: { params: Promise<{ user: string }> }
 ) {
   const { user } = await params;
+  if (!StrKey.isValidContract(user) && !StrKey.isValidEd25519PublicKey(user)) {
+    return NextResponse.json(
+      { error: "Invalid Stellar address — expected a C... contract or G... account address." },
+      { status: 400 }
+    );
+  }
   const { eth, btc, usdc } = TESTNET.contracts.mockTokens;
   const pool = TESTNET.contracts.privateBlend.pool;
 

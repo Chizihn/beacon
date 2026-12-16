@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Address, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { useWallet } from "@/components/WalletProvider";
 import { GuardPanel, type GuardResponse } from "@/components/GuardPanel";
@@ -11,6 +11,7 @@ import { useTransactionResult } from "@/components/TransactionResultDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type SupportedAsset = "eth" | "btc";
 
@@ -19,6 +20,16 @@ function toRawAmount(decimalAmount: string): bigint {
   const value = Number(decimalAmount);
   if (!Number.isFinite(value) || value < 0) return BigInt(0);
   return BigInt(Math.round(value * 1e7));
+}
+
+function formatAmount(raw: string | undefined): string {
+  if (!raw) return "0";
+  return (Number(BigInt(raw)) / 1e7).toLocaleString(undefined, { maximumFractionDigits: 4 });
+}
+
+function rawToInputValue(raw: string | undefined): string {
+  if (!raw || raw === "0") return "0";
+  return (Number(BigInt(raw)) / 1e7).toString();
 }
 
 /**
@@ -31,10 +42,47 @@ export function BorrowPanel() {
   const { showResult } = useTransactionResult();
   const [asset, setAsset] = useState<SupportedAsset>("eth");
   const [guardResult, setGuardResult] = useState<GuardResponse | null>(null);
-  const [collateralAmount, setCollateralAmount] = useState("1");
-  const [borrowAmount, setBorrowAmount] = useState("100");
+  // Defaults fit comfortably inside the 0.5 ETH / 0.5 BTC faucet grant
+  // so a first-time visitor can try borrowing immediately without editing.
+  const [collateralAmount, setCollateralAmount] = useState("0.25");
+  const [borrowAmount, setBorrowAmount] = useState("50");
+  const [balances, setBalances] = useState<Record<SupportedAsset, string> | null>(null);
+  const [loadingBalance, setLoadingBalance] = useState(Boolean(contractId));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const guardPassed = Boolean(guardResult?.passed);
+
+  useEffect(() => {
+    if (!contractId) return;
+    let cancelled = false;
+    fetch(`/api/positions/${contractId}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (cancelled || json.error || !json.balances) return;
+        setBalances({
+          eth: String(json.balances.eth ?? "0"),
+          btc: String(json.balances.btc ?? "0"),
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingBalance(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [contractId]);
+
+  function refreshBalances(accountId: string) {
+    fetch(`/api/positions/${accountId}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.error || !json.balances) return;
+        setBalances({
+          eth: String(json.balances.eth ?? "0"),
+          btc: String(json.balances.btc ?? "0"),
+        });
+      })
+      .catch(() => undefined);
+  }
 
   function handleGuardResult(data: GuardResponse | null) {
     setGuardResult(data);
@@ -95,6 +143,7 @@ export function BorrowPanel() {
           success: true,
           borrow: borrowSnapshot,
         });
+        refreshBalances(contractId);
       } else {
         const message = txResult.error?.message ?? "Transaction failed";
         showResult({ success: false, title: "Borrow failed", description: message });
@@ -119,6 +168,13 @@ export function BorrowPanel() {
     }
   }
 
+  const activeBalance = balances?.[asset];
+  const collateralRaw = toRawAmount(collateralAmount);
+  const borrowRaw = toRawAmount(borrowAmount);
+  const exceedsBalance = activeBalance !== undefined && collateralRaw > BigInt(activeBalance);
+  const hasValidAmounts = collateralRaw > BigInt(0) && borrowRaw > BigInt(0);
+  const canBorrow = Boolean(contractId) && guardPassed && hasValidAmounts && !exceedsBalance;
+
   return (
     <div className="flex w-full max-w-2xl flex-col gap-4">
       <div className="flex gap-2">
@@ -141,7 +197,26 @@ export function BorrowPanel() {
 
       <div className="flex flex-col gap-3 border border-border p-5">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="collateral-amount">Collateral ({asset.toUpperCase()})</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="collateral-amount">
+              Collateral ({asset.toUpperCase()}) — wallet:{" "}
+              {loadingBalance ? (
+                <Skeleton className="inline-block h-3 w-12 align-middle" />
+              ) : (
+                formatAmount(activeBalance)
+              )}
+            </Label>
+            {!loadingBalance && activeBalance && activeBalance !== "0" && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs"
+                onClick={() => setCollateralAmount(rawToInputValue(activeBalance))}
+              >
+                Max
+              </Button>
+            )}
+          </div>
           <Input
             id="collateral-amount"
             type="number"
@@ -151,6 +226,11 @@ export function BorrowPanel() {
             onChange={(e) => setCollateralAmount(e.target.value)}
             className="font-data"
           />
+          {exceedsBalance && (
+            <span className="font-body text-xs text-guard-fail">
+              Exceeds your wallet balance ({formatAmount(activeBalance)} {asset.toUpperCase()}).
+            </span>
+          )}
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="borrow-amount">Borrow (mock USDC)</Label>
@@ -167,7 +247,7 @@ export function BorrowPanel() {
 
         <Button
           size="lg"
-          disabled={!contractId || !guardPassed || isSubmitting}
+          disabled={!canBorrow || isSubmitting}
           onClick={handleBorrow}
           className="mt-2 h-12"
         >
@@ -177,7 +257,11 @@ export function BorrowPanel() {
               ? "Submitting…"
               : !guardPassed
                 ? "Guard must pass before borrowing"
-                : "Borrow"}
+                : exceedsBalance
+                  ? "Exceeds wallet balance"
+                  : !hasValidAmounts
+                    ? "Enter collateral and borrow amounts"
+                    : "Borrow"}
         </Button>
       </div>
     </div>
