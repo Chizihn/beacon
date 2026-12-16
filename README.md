@@ -375,7 +375,7 @@ Solved it without reimplementing Soroban's auth-hashing from scratch,
 by driving `@stellar/stellar-sdk`'s own generic, already-exported
 `authorizeEntry()` with a custom signer callback that returns a raw
 ML-DSA signature `ScVal` directly (`scripts/pq-account-demo.mjs`,
-`scripts/pq-account-borrow-demo.mjs`) — confirmed by reading that
+`scripts/pq-account-borrow-demo.ts`) — confirmed by reading that
 function's real source, not assumed to exist.
 
 Verified live, twice:

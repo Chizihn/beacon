@@ -141,7 +141,7 @@ own crate, so the real auth path is verified live instead:
 - `node scripts/pq-account-demo.mjs [valid|tampered]` — a minimal
   `require_auth()` call through `pq-protected`, proving the signing
   pipeline itself.
-- `node scripts/pq-account-borrow-demo.mjs` — the real thing: builds,
+- `node scripts/pq-account-borrow-demo.ts` — the real thing: builds,
   ML-DSA-signs (via `@stellar/stellar-sdk`'s own generic
   `authorizeEntry()` with a custom signer callback — no
   smart-account-kit support for this account type), and submits a

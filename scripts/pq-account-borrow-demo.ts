@@ -9,8 +9,19 @@
  * genuinely unverified risk; this reuses the exact same proven
  * pipeline against the real call.
  *
+ * A TypeScript rewrite of the original `.mjs` version, specifically
+ * to type the `guarded_borrow` call itself (`Client.from<T>()` with
+ * `GuardedBorrowMethods` — see `lib/stellar/guardedBorrowClient.ts`
+ * for why that's a hand-written interface, not a generated bindings
+ * package) — a code-review question surfaced that the original had
+ * no compile-time checking on this call at all. Run directly with
+ * Node's native TypeScript support (confirmed: Node 24 strips types
+ * without a separate loader); `import type` is erased entirely at
+ * runtime, so the `@/`-style path alias the main app uses elsewhere
+ * doesn't need to resolve here — only a real relative path does.
+ *
  * Usage:
- *   node scripts/pq-account-borrow-demo.mjs
+ *   node scripts/pq-account-borrow-demo.ts
  *
  * Pre-requisite (already done once): pq-account funded with 0.5 mock
  * ETH collateral — see docs/ROADMAP.md for the mint tx hash.
@@ -25,7 +36,8 @@ import {
   rpc,
   authorizeEntry,
 } from "@stellar/stellar-sdk";
-import { Client } from "@stellar/stellar-sdk/contract";
+import { Client, type AssembledTransaction } from "@stellar/stellar-sdk/contract";
+import type { GuardedBorrowMethods, Positions } from "../lib/stellar/guardedBorrowClient.ts";
 
 const RPC_URL = "https://soroban-testnet.stellar.org";
 const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
@@ -43,7 +55,7 @@ function seedToPqKeypair() {
 
 const server = new rpc.Server(RPC_URL);
 
-function deployerKeypair() {
+function deployerKeypair(): Keypair {
   const secret = execFileSync("stellar", ["keys", "secret", "beacon-dev-deployer"], {
     encoding: "utf8",
   }).trim();
@@ -54,7 +66,7 @@ async function main() {
   const { secretKey } = seedToPqKeypair();
   const payer = deployerKeypair();
 
-  const client = await Client.from({
+  const client = await Client.from<GuardedBorrowMethods>({
     contractId: GUARDED_BORROW,
     networkPassphrase: NETWORK_PASSPHRASE,
     rpcUrl: RPC_URL,
@@ -64,16 +76,23 @@ async function main() {
   // Conservative relative to 0.5 ETH collateral (well under any
   // reasonable LTV/price-guard threshold), same scale as this
   // project's other test borrows.
-  const collateralRaw = 5_000_000n; // 0.5 ETH, 7 decimals
-  const borrowRaw = 500_000_000n; // 50 USDC, 7 decimals
+  const collateralRaw = BigInt(5_000_000); // 0.5 ETH, 7 decimals
+  const borrowRaw = BigInt(500_000_000); // 50 USDC, 7 decimals
 
-  const tx = await client.guarded_borrow({
+  // Every argument here is now checked against the contract's real
+  // signature at compile time — a typo in a key, or passing a string
+  // where `bigint` is required, would fail to build, not just fail
+  // at runtime like the original untyped `.mjs` version.
+  const tx: AssembledTransaction<Positions> = await client.guarded_borrow({
     user: PQ_ACCOUNT,
     collateral: { tag: "Eth", values: undefined },
     collateral_amount: collateralRaw,
     borrow_amount: borrowRaw,
   });
 
+  if (!tx.built) {
+    throw new Error("AssembledTransaction has no built transaction after guarded_borrow()");
+  }
   const op = tx.built.operations[0];
   if (op.type !== "invokeHostFunction") {
     throw new Error(`Unexpected operation type: ${op.type}`);
