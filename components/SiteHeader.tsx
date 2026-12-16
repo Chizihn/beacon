@@ -21,6 +21,7 @@ const NAV_LINKS = [
   { href: "/app", label: "Borrow" },
   { href: "/app/repay", label: "Repay" },
   { href: "/history", label: "History" },
+  { href: "/faucet", label: "Faucet" },
   { href: "/transparency", label: "Transparency" },
 ] as const;
 
