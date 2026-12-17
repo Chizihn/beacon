@@ -1,0 +1,28 @@
+name: Refresh private Blend oracle
+
+# Keeps CDK77... (the private Blend pool's internal oracle) from going
+# stale with pure elapsed time. `/api/guard/[asset]` already piggybacks
+# a freshness check onto every guard-panel read, but that only fires
+# when someone actually visits the live site — if nobody does for the
+# ~24-27h window Blend's pool tolerates before rejecting borrows with
+# PoolError::InvalidPrice (see AGENTS.md), this runs independently of
+# traffic so a judge's first visit, whenever it happens, never lands on
+# a stale pool. Safe to call repeatedly: the endpoint itself no-ops if
+# the oracle is still fresh.
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /api/cron/refresh-oracle
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.BEACON_APP_URL }}
+        run: |
+          url="${APP_URL:-https://beacon.chizihn.com}/api/cron/refresh-oracle"
+          curl -sf -X GET "$url" -H "Authorization: Bearer ${CRON_SECRET}"

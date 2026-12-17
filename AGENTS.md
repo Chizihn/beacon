@@ -46,12 +46,39 @@ research behind each decision.
 3. `pnpm dev`, then open http://localhost:3000 — this is the one
    command that starts the whole demo.
 
-**Before demoing, refresh the private pool's oracle.** It has no
-self-updating source (unlike Reflector/RedStone), so it goes stale
-with pure elapsed time — it already did once this session, ~27 hours
-in, and Blend's own pool rejects any borrow on a stale internal price
-(`PoolError::InvalidPrice = 1210`), independent of whether the price
-guard itself passes. Check first:
+**The private pool's oracle refreshes itself — two layers, no
+self-updating feed of its own.** Unlike Reflector/RedStone, `CDK77...`
+(the private Blend pool's internal oracle) only ever has the price it
+was last pushed, so it goes stale with pure elapsed time — it already
+did once this session, ~27 hours in, and Blend's own pool rejects any
+borrow on a stale internal price (`PoolError::InvalidPrice = 1210`),
+independent of whether the price guard itself passes. Two
+independent mechanisms keep it fresh now, via `lib/stellar/blendOracle.ts`:
+
+1. **Request-triggered**: every call to `/api/guard/[asset]` (the
+   guard panel, the transparency page, any guard read) piggybacks
+   `ensureBlendOracleFresh()` — if the oracle is more than
+   `DEFAULT_MAX_AGE_SECS` (12h) old, it pushes a fresh `set_price`
+   before responding, well inside Blend's ~24-27h hard cutoff.
+2. **Traffic-independent**: `.github/workflows/refresh-oracle.yml`
+   pings `GET /api/cron/refresh-oracle` every 6 hours regardless of
+   whether anyone visits the site, so a judge's first visit — whenever
+   in the submission window it happens — never lands on a stale pool
+   just because nobody else looked at it for a day.
+
+**Both require `GUARD_ADMIN_SECRET` to actually be set as a real
+environment variable on the deployed site** (Vercel project settings,
+not just `.env.local`) — without it, `ensureBlendOracleFresh()`
+no-ops with `reason: "missing_secret"` instead of throwing, so this
+fails silently rather than loudly. Check it's set before relying on
+either mechanism. If `CRON_SECRET` is also set there, add the same
+value as a `CRON_SECRET` repo secret in GitHub so the scheduled
+workflow's bearer header matches; if `CRON_SECRET` isn't set on the
+deployed site at all, the endpoint accepts any request so the
+workflow needs no secret either.
+
+**Manual fallback**, if you need to force a refresh directly (debugging,
+or confirming the automation actually ran) — check first:
 
 ```
 stellar contract invoke --id CDK77CBSZ4DHNW52XUVDRH5RC5S4AVH2WP7O3ZCTO5QAQVOBL37HTLEX \
@@ -73,7 +100,9 @@ stellar contract invoke --id CDK77CBSZ4DHNW52XUVDRH5RC5S4AVH2WP7O3ZCTO5QAQVOBL37
 Prices are ETH/BTC/USDC in that order (`assets()`'s real, confirmed
 order), at 7 decimals (`decimals()`'s real, confirmed value) —
 roughly $1450, $46800, $1.00. Exact numbers don't matter for the
-demo; freshness does.
+demo; freshness does. Or just hit the cron endpoint directly:
+`curl -X POST https://beacon.chizihn.com/api/cron/refresh-oracle` (POST
+refreshes unconditionally; GET only refreshes if actually stale).
 
 Every contract address and network endpoint (testnet and mainnet
 both — the transparency page reads mainnet while everything else

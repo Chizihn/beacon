@@ -1,6 +1,7 @@
 import "server-only";
-import { Account, Keypair, Operation, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, Keypair, Operation, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { rpc } from "@stellar/stellar-sdk";
+import { TESTNET } from "@/lib/config";
 import { getNetworkConfig, getRpcServer } from "@/lib/stellar/rpc";
 
 /**
@@ -22,6 +23,75 @@ import { getNetworkConfig, getRpcServer } from "@/lib/stellar/rpc";
  */
 
 const BASE_FEE = "100000"; // stroops; generous ceiling, simulation sets the real fee
+
+// The exact, fixed contracts this relayer legitimately pays fees for —
+// everything Beacon's own frontend/scripts/agent tooling invokes
+// directly (not through a user's smart-account `execute` wrapper).
+// Anything else gets rejected before simulation, let alone signing.
+const KNOWN_CONTRACTS = new Set<string>([
+  TESTNET.contracts.priceGuard,
+  TESTNET.contracts.guardedBorrow,
+  TESTNET.contracts.privateBlend.pool,
+  TESTNET.contracts.mockTokens.eth,
+  TESTNET.contracts.mockTokens.btc,
+  TESTNET.contracts.mockTokens.usdc,
+  TESTNET.contracts.mockTokens.blnd,
+  TESTNET.smartAccount.spendingLimitPolicy,
+]);
+
+/**
+ * Rejects any host function that doesn't target one of Beacon's own
+ * contracts, or a genuine `smart-account-kit` wallet (verified by its
+ * deployed/deploying Wasm hash, not just its address shape) — without
+ * this, `/api/relayer` would sign and pay real fees for *any*
+ * syntactically valid Soroban call a client POSTs, regardless of what
+ * contract it targets. A self-call through a user's own wallet (e.g.
+ * `kit.execute()` for a borrow, or `kit.rules.add/remove` for agent
+ * delegation) is legitimate even though the wallet's address varies
+ * per user — that's what the Wasm-hash check covers; a flat address
+ * allowlist alone would've broken those flows.
+ */
+async function assertAllowedHostFunction(
+  hostFunction: xdr.HostFunction,
+  server: rpc.Server
+): Promise<void> {
+  if (hostFunction.type === "hostFunctionTypeInvokeContract") {
+    const contractAddress = Address.fromScAddress(
+      hostFunction.invokeContract.contractAddress
+    ).toString();
+    if (KNOWN_CONTRACTS.has(contractAddress)) return;
+
+    const instance = await server.getContractInstance(contractAddress).catch(() => null);
+    if (
+      instance?.executable.type === "contractExecutableWasm" &&
+      instance.executable.wasmHash.toString() === TESTNET.smartAccount.accountWasmHash
+    ) {
+      return;
+    }
+    throw new Error(
+      `Relayer only sponsors fees for Beacon's own contracts and wallets, not ${contractAddress}`
+    );
+  }
+
+  if (
+    hostFunction.type === "hostFunctionTypeCreateContract" ||
+    hostFunction.type === "hostFunctionTypeCreateContractV2"
+  ) {
+    const args =
+      hostFunction.type === "hostFunctionTypeCreateContract"
+        ? hostFunction.createContract
+        : hostFunction.createContractV2;
+    if (
+      args.executable.type === "contractExecutableWasm" &&
+      args.executable.wasmHash.toString() === TESTNET.smartAccount.accountWasmHash
+    ) {
+      return;
+    }
+    throw new Error("Relayer only sponsors deploying Beacon's own smart-account wallet contract");
+  }
+
+  throw new Error(`Relayer does not sponsor host function type: ${hostFunction.type}`);
+}
 
 function getRelayerKeypair(): Keypair {
   const secret = process.env.RELAYER_SECRET;
@@ -71,6 +141,16 @@ export async function submitHostFunction(
   const authEntries = authXdrBase64.map((a) =>
     xdr.SorobanAuthorizationEntry.fromXDR(a, "base64")
   );
+
+  try {
+    await assertAllowedHostFunction(hostFunction, server);
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : String(err),
+      errorCode: "CONTRACT_NOT_ALLOWED",
+    };
+  }
 
   const builtTx = new TransactionBuilder(account, {
     fee: BASE_FEE,
