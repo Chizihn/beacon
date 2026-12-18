@@ -40,6 +40,12 @@ get someone to use the one that's there.
   bounded by an on-chain `SpendingLimitPolicy`, not a client-side
   allowance. Exposed as a real MCP server, so any MCP-compatible AI
   agent can use it directly (see [below](#an-ai-agent-can-use-this-directly)).
+  Test it directly in the browser, no cloning or local scripts
+  needed: once delegated, `AgentDelegationPanel` has its own "Borrow
+  as agent," "Repay as agent," and "Test over-cap borrow" buttons —
+  the last one signs with the agent's own key and submits a real
+  transaction that the cap refuses on-chain, the single clearest
+  proof this is actually enforced and not just displayed.
 - **Borrow history** and a **repay/withdraw-collateral** flow, so a
   position opened through the app can also be closed through it.
 - **A test-collateral faucet** — a brand-new wallet on the live site
@@ -103,7 +109,12 @@ judge can't independently confirm doesn't count as done anyway.
   one confirmed oracle source for those two specific tokens on
   mainnet, so there's no real cross-oracle spread to show there yet.
   It exists to make the $2M-vs-$3-5B utilization gap citable and
-  checkable, not to let you borrow against it.
+  checkable, not to let you borrow against it. The same page's
+  `VerifiableProofPanel` also surfaces the evidence judges would
+  otherwise have to dig out of this README or a CLI: a live read of
+  `pq-account`'s real Blend position, a stellar.expert link for every
+  deployed contract, and the full MCP tool list — so none of it needs
+  to be taken on the README's word alone.
 - **Not built**: anything beyond the above. No application database
   (borrow history is a local, per-browser log — the chain itself is
   the real record, which `/history` says plainly on the page); no
@@ -122,7 +133,12 @@ judge can't independently confirm doesn't count as done anyway.
 - Guarded borrow (`guardedBorrow` below) — re-checks the guard
   on-chain, then cross-calls into the private Blend pool's borrow.
 - Smart account — `stellar/smart-account-kit` (WebAuthn passkey +
-  Ed25519 agent signers), fees sponsored via `app/api/relayer`.
+  Ed25519 agent signers), fees sponsored via `app/api/relayer`. The
+  relayer only signs for Beacon's own known contracts, or a wallet
+  verified by its real deployed wasm hash (not just its address
+  shape) — without that check, a publicly fee-sponsoring endpoint
+  would sign and pay for *any* syntactically valid Soroban call a
+  client posted, targeting anything.
 - Agent delegation — `kit.rules.add()` creates four narrowly-scoped
   context rules (routing permission on `guarded_borrow`, routing
   permission on the pool, and a capped `SpendingLimitPolicy` each on

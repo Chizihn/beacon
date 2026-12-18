@@ -122,7 +122,16 @@ route at `/app/repay`); and agent delegation (four scoped context
 rules, real OpenZeppelin `SpendingLimitPolicy` caps on both the
 borrow side and the repay side, a headless Ed25519 agent successfully
 borrowing and repaying within its caps and correctly blocked above
-either).
+either). The relayer (`lib/relayer.ts`) only signs for Beacon's own
+known contracts or a wallet verified by its real deployed wasm hash —
+not an open relay for arbitrary Soroban calls, which it would
+otherwise be. `AgentDelegationPanel` also has its own in-browser agent
+tester (`lib/stellar/agentTester.ts`) — "Borrow as agent," "Repay as
+agent," and "Test over-cap borrow" buttons that sign with the agent's
+real Ed25519 key and submit through the relayer, the same path as
+`scripts/agent-borrow.mjs` and the MCP server — so the capped-borrow
+and over-cap-refusal story can be demoed live in the browser, without
+cloning the repo or running a script.
 
 Scripts:
 
