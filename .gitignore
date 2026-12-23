@@ -48,3 +48,4 @@ next-env.d.ts
 # never meant to be pushed (see CLAUDE.md)
 docs/*
 .claude/*
+recording/*
